@@ -96,7 +96,8 @@ async function download() {
   fm.writeString(PAGE, html);
   return html;
 }
-const wait = ms => new Promise(ok => Timer.schedule(ms, false, ok));
+const timers = []; // kept, so that a running timer is not cleaned up
+const wait = async ms => { const end = Date.now() + ms; while (Date.now() < end) await new Promise(ok => timers.push(Timer.schedule(Math.max(50, end - Date.now()), false, ok))); };
 async function say(title, message) { const a = new Alert(); a.title = title; a.message = message + "\n\nYour saved sets are safe."; a.addCancelAction("OK"); await a.present(); }
 
 async function openTracker(log) {
@@ -110,10 +111,21 @@ async function openTracker(log) {
   const inject = "<script>window.GYM={quick:true,sync:true,data:" + safe(log) + "};window.onerror=function(m,f,l){var d=document.createElement('p');d.style.cssText='position:fixed;z-index:99;top:60px;left:16px;right:16px;margin:0;padding:14px;border-radius:10px;background:#ffd23f;color:#0d1833;font:16px -apple-system';d.textContent='Tracker error: '+m+' (line '+l+'). Your saved sets are safe.';document.body.appendChild(d)}</" + "script>";
   // web fonts and icons would make it wait for the network
   html = html.replace(/<link [^>]*>/g, "").replace(/@font-face\s*\{[^}]*\}/g, "");
-  const at = html.indexOf("<body>") + 6, wv = new WebView();
-  await wv.loadHTML(html.slice(0, at) + inject + html.slice(at), APP);
-  const state = await wv.evaluateJavaScript("window.GYM && typeof window.GYM.next === 'function' ? 'ready' : 'not ready: ' + document.readyState");
-  if (state !== "ready") { fm.remove(PAGE); return say("The tracker did not start", "Press play again to download a fresh copy. (" + state + ")"); }
+  const at = html.indexOf("<body>") + 6, full = html.slice(0, at) + inject + html.slice(at), file = fm.joinPath(fm.temporaryDirectory(), "gym-open.html");
+  // Never show the web view before the page in it runs. If loading the text gets stuck, load it as a file instead.
+  const start = async how => {
+    const v = new WebView();
+    const go = async () => {
+      if (how === "file") { fm.writeString(file, full); await v.loadFile(file); } else await v.loadHTML(full, APP);
+      return v.evaluateJavaScript("window.GYM && typeof window.GYM.next === 'function' ? 'ready' : 'not ready: ' + document.readyState");
+    };
+    let state;
+    try { state = await Promise.race([go(), wait(8000).then(() => "took too long")]); } catch (e) { state = e.message || String(e); }
+    if (state === "ready") return v;
+    problems.push(how + " " + state);
+  };
+  const problems = [], wv = await start("text") || await start("file");
+  if (!wv) { if (fm.fileExists(PAGE)) fm.remove(PAGE); return say("The tracker did not start", "Press play again to download a fresh copy. If you see this twice, send a screenshot. (" + problems.join("; ") + ")"); }
 
   // The page hands over the log after every change. Only one call can wait at a time.
   // It asks for a sync when it comes back into view, as the widget may have recorded sets meanwhile.
