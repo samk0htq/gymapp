@@ -3,13 +3,15 @@
 const APP = "https://samk0htq.github.io/gymapp/";
 
 const TYPES = { push: "Chest and shoulders", pull: "Back and arms", legs: "Legs", abs: "Abs", full: "Full body", rest: "Rest day" };
-const FIRST = {
-  push: ["Bench press", "Incline dumbbell press", "Chest fly", "Push-up", "Shoulder press"],
-  pull: ["Lat pulldown", "Seated cable row", "Dumbbell row", "Pull-up", "Face pull"],
-  legs: ["Squat", "Leg press", "Romanian deadlift", "Leg extension", "Leg curl"],
-  abs: ["Crunch", "Cable crunch", "Hanging leg raise", "Lying leg raise", "Russian twist"],
-  full: ["Squat", "Bench press", "Deadlift", "Seated cable row", "Shoulder press"], rest: [],
+// the same lists as the tracker; the first five are a new user's plan for the day
+const LIB = {
+  push: ["Bench press", "Incline dumbbell press", "Chest fly", "Push-up", "Shoulder press", "Lateral raise", "Rear delt fly", "Tricep pushdown"],
+  pull: ["Lat pulldown", "Seated cable row", "Dumbbell row", "Pull-up", "Face pull", "Bicep curl", "Hammer curl", "Tricep extension"],
+  legs: ["Squat", "Leg press", "Romanian deadlift", "Leg extension", "Leg curl", "Hip thrust", "Walking lunge", "Calf raise"],
+  abs: ["Crunch", "Cable crunch", "Hanging leg raise", "Lying leg raise", "Russian twist", "Bicycle crunch", "Plank", "Side plank"],
+  full: ["Squat", "Bench press", "Deadlift", "Seated cable row", "Shoulder press", "Plank"], rest: [],
 };
+const TIMED = ["Plank", "Side plank"];
 const LB = 0.45359237;
 const fm = FileManager.local(), dir = fm.documentsDirectory();
 const DATA = fm.joinPath(dir, "gym-data.json"), PAGE = fm.joinPath(dir, "gym-page.html"), DRAFT = fm.joinPath(dir, "gym-draft.json");
@@ -56,14 +58,14 @@ function next(log, d = draft()) {
   const type = own ? own.type : log.cfg.split[(now.getDay() + 6) % 7];
   const before = Object.keys(log.days).filter(s => s < day && log.days[s].type === type && log.days[s].entries.some(e => good(e).length)).sort().pop();
   const add = (list, more) => { for (const n of more) if (!list.some(m => key(m) === key(n))) list.push(n); return list; };
-  const today = add(entries.map(e => e.name), before ? log.days[before].entries.filter(e => good(e).length).map(e => e.name) : FIRST[type]);
-  const all = add([...today], Object.values(FIRST).flat());
+  const today = add(entries.map(e => e.name), before ? log.days[before].entries.filter(e => good(e).length).map(e => e.name) : LIB[type].slice(0, 5));
+  const all = add(add([...today], [...LIB[type], ...Object.values(LIB).flat()]), Object.keys(log.days).sort().reverse().flatMap(s => log.days[s].entries.map(e => e.name)));
   const at = e => { const i = e.sets.findIndex(s => !(s.r > 0)); return i < 0 ? e.sets.length : i; };
   const find = n => entries.find(e => key(e.name) === key(n));
   const name = d.name || today.find(n => { const e = find(n); return !e || at(e) < e.sets.length; });
   const out = { day, type, all, sets: entries.reduce((t, e) => t + good(e).length, 0), reps: entries.reduce((t, e) => t + (e.timed ? 0 : good(e).reduce((a, s) => a + s.r, 0)), 0) };
   if (!name) return out;
-  const p = last(log, name, day), e = find(name) || { id: "s" + Date.now(), name, timed: !!(p && p.timed), sets: p ? p.sets.map(s => ({ w: s.w, r: null })) : [0, 0, 0].map(() => ({ w: null, r: null })) };
+  const p = last(log, name, day), e = find(name) || { id: "s" + Date.now(), name, timed: p ? p.timed : TIMED.includes(name), sets: p ? p.sets.map(s => ({ w: s.w, r: null })) : [0, 0, 0].map(() => ({ w: null, r: null })) };
   const i = at(e), b = e.sets[i - 1], q = p && p.sets[i], z = p && p.sets[p.sets.length - 1], pick = (...a) => a.find(x => x != null);
   const mine = d.name === name && d.i === i, known = !!(p || b);
   return { ...out, name, e, i, of: e.sets.length, known, kg: mine && !!d.kg,
@@ -139,16 +141,20 @@ function press(log, id) {
     if (s) { s.r = null; save(JSON.stringify(log)); keep({ day: n.day, name: e.name }); }
     return;
   }
-  if (id === "next") {
+  if (id === "next" || id === "back") {
     const i = n.name ? n.all.findIndex(x => key(x) === key(n.name)) : -1;
-    return keep({ day: n.day, name: n.all[(i + 1) % n.all.length], last: d.last });
+    return keep({ day: n.day, name: n.all[id === "next" ? (i + 1) % n.all.length : (Math.max(i, 0) + n.all.length - 1) % n.all.length], last: d.last });
   }
   if (!n.name) return;
   if (id === "record") return record(log);
-  const to = { day: n.day, name: n.name, i: n.i, w: n.w, r: n.r, kg: n.kg, last: d.last }, by = id === "more" ? 1 : -1;
+  const to = { day: n.day, name: n.name, i: n.i, w: n.w, r: n.r, kg: n.kg, last: d.last };
   if (id === "mode") to.kg = !n.kg;
-  else if (n.kg) { const step = log.cfg.unit === "lb" ? 5 * LB : 2.5; to.w = Math.max(0, Math.round(((n.w || 0) + by * step) * 1000) / 1000) || null; }
-  else to.r = Math.max(1, n.r + by * (n.e.timed ? 5 : 1));
+  else {
+    const [, what, value, ...rest] = id.split("|"), name = rest.join("|");
+    if (name !== n.name) return; // the widget was out of date: it is only drawn again
+    if (what === "kg") to.w = +value ? (log.cfg.unit === "lb" ? value * LB : +value) : null;
+    else to.r = Math.max(1, +value);
+  }
   keep(to);
 }
 
@@ -168,40 +174,67 @@ function widget(log, family) {
   }
   const white = Color.white(), dim = new Color("#FFFFFF", 0.65), bright = lock ? white : new Color("#FFD23F");
   const act = (stack, label, id) => { if (typeof stack.setAction === "function") stack.setAction(label, { id }); };
-  // exercise and set: a tap switches minus and plus between reps and weight
-  const info = (to, a, b) => {
-    const box = to.addStack(); box.layoutVertically();
-    text(box, head, Font.semiboldSystemFont(a), white);
-    const row = box.addStack(); row.centerAlignContent();
-    if (n.name) {
-      const u = log.cfg.unit, kg = n.w ? Math.round((u === "lb" ? n.w / LB : n.w) * 10) / 10 : 0, on = Font.boldSystemFont(b), off = Font.systemFont(b);
-      text(row, (n.i + 1) + "/" + Math.max(n.of, n.i + 1) + "  ", Font.systemFont(b - 2), dim);
-      text(row, kg + " " + u, n.kg ? on : off, n.kg ? bright : dim); text(row, " × ", off, dim);
-      text(row, n.r + (n.e.timed ? " sec" : " reps"), n.kg ? off : on, n.kg ? dim : bright);
-      act(box, n.kg ? "Change reps instead" : "Change weight instead", "mode");
-    } else text(row, n.reps + " reps today", Font.systemFont(b), dim);
+  // two rows: ‹ exercise ›, then a dial of three numbers and ✓. A tap on the middle switches the dial between reps and weight.
+  const lb = log.cfg.unit === "lb", unit = w0 => (w0 ? Math.round((lb ? w0 / LB : w0) * 10) / 10 : 0);
+  // one number of a dial. Its action holds the value and the exercise, so a tap on an outdated widget cannot change another exercise.
+  const turn = (row, kg, by, width, high = 33, size = 14) => {
+    const c = row.addStack(); c.size = new Size(width, high); c.cornerRadius = 8; c.centerAlignContent();
+    const to = kg ? unit(n.w) + by * (lb ? 5 : 2.5) : n.r + by * (n.e.timed ? 5 : 1);
+    if (to < (kg ? 0 : 1)) return;
+    c.backgroundColor = new Color("#FFFFFF", Math.abs(by) > 1 ? 0.1 : 0.2);
+    text(c, String(to), Font.semiboldSystemFont(size), Math.abs(by) > 1 ? dim : white);
+    act(c, to + (kg ? " " + log.cfg.unit : n.e.timed ? " seconds" : " reps"), ["set", kg ? "kg" : "reps", to, n.name].join("|"));
   };
-  const buttons = (to, wide, high) => {
-    const row = to.addStack(); row.spacing = 4;
-    const one = (sign, label, id, strong) => {
-      const b = row.addStack(); b.size = new Size(wide, high); b.cornerRadius = high / 3; b.centerAlignContent();
-      b.backgroundColor = strong && !lock ? bright : new Color("#FFFFFF", strong ? 0.4 : 0.2);
-      text(b, sign, Font.boldSystemFont(17), strong && !lock ? new Color("#0D1833") : white);
-      act(b, label, id);
+  const panel = (to, wide) => {
+    const box = to.addStack(); box.layoutVertically(); box.spacing = 4;
+    const cell = (row, width, color) => { const c = row.addStack(); c.size = new Size(width, 33); c.cornerRadius = 10; c.centerAlignContent(); if (color) c.backgroundColor = color; return c; };
+    const faint = new Color("#FFFFFF", 0.2);
+    const key1 = (row, sign, label, id, width, strong) => {
+      const c = cell(row, width, strong ? (lock ? new Color("#FFFFFF", 0.42) : bright) : faint);
+      text(c, sign, Font.boldSystemFont(18), strong && !lock ? new Color("#0D1833") : white); act(c, label, id);
     };
-    if (n.name) { one("−", n.kg ? "Less weight" : "One rep less", "less"); one("+", n.kg ? "More weight" : "One rep more", "more"); one("✓", "Record set", "record", true); }
-    one("›", "Next exercise", "next");
+    const lines = (c, a, b) => {
+      const v = c.addStack(); v.layoutVertically();
+      for (const [s, font, color] of [a, b]) { const h = v.addStack(); h.addSpacer(); text(h, s, font, color); h.addSpacer(); }
+    };
+    const side = Math.round(wide * 0.18), tick = Math.round(wide * 0.21);
+    const top = box.addStack(); top.spacing = 3;
+    key1(top, "‹", "Previous exercise", "back", side);
+    lines(cell(top, wide - side * 2 - 6), [head, Font.semiboldSystemFont(13), white], [n.name ? "Set " + (n.i + 1) + " of " + Math.max(n.of, n.i + 1) : n.reps + " reps today", Font.systemFont(11), dim]);
+    key1(top, "›", "Next exercise", "next", side);
+    if (!n.name) return;
+    const u = log.cfg.unit, kg = unit(n.w), on = Font.boldSystemFont(13), off = Font.systemFont(11);
+    const low = box.addStack(); low.spacing = 3;
+    turn(low, n.kg, -1, side);
+    const mid = cell(low, wide - side * 2 - tick - 9, faint);
+    lines(mid, [kg + " " + u, n.kg ? on : off, n.kg ? bright : dim], [n.r + (n.e.timed ? " sec" : " reps"), n.kg ? off : on, n.kg ? dim : bright]);
+    act(mid, n.kg ? "Change reps instead" : "Change weight instead", "mode");
+    turn(low, n.kg, 1, side);
+    key1(low, "✓", "Record set", "record", tick, true);
   };
-  if (lock) { w.setPadding(0, 0, 0, 0); info(w, 13, 14); w.addSpacer(4); buttons(w, 36, 30); return w; }
+  // the optional second widget, with "dial" as its Parameter: a wider dial for weight and one for reps
+  const dials = (to, wide) => {
+    const box = to.addStack(); box.layoutVertically(); box.spacing = 3;
+    const name = box.addStack(); name.size = new Size(wide, 12); name.addSpacer(); text(name, head, Font.semiboldSystemFont(10), white); name.addSpacer();
+    const side = Math.floor(wide * 0.165), mid = wide - side * 4 - 8;
+    for (const kg of [true, false]) {
+      const row = box.addStack(); row.spacing = 2;
+      turn(row, kg, -2, side, 26, 11); turn(row, kg, -1, side, 26, 12);
+      const c = row.addStack(); c.size = new Size(mid, 26); c.cornerRadius = 8; c.centerAlignContent(); c.backgroundColor = lock ? new Color("#FFFFFF", 0.42) : bright;
+      text(c, kg ? unit(n.w) + " " + log.cfg.unit : n.r + (n.e.timed ? " sec" : " reps"), Font.boldSystemFont(13), lock ? white : new Color("#0D1833"));
+      turn(row, kg, 1, side, 26, 12); turn(row, kg, 2, side, 26, 11);
+    }
+  };
+  const second = String(args.widgetParameter || "").trim().toLowerCase() === "dial" && !!n.name;
+  if (lock) { w.setPadding(0, 0, 0, 0); (second ? dials : panel)(w, 156); return w; }
 
   w.backgroundColor = new Color("#1242A8");
   if (family === "small") w.setPadding(14, 12, 12, 12);
   const row = w.addStack(), left = row.addStack(); left.layoutVertically();
-  info(left, 16, 15); left.addSpacer();
+  (second ? dials : panel)(left, 132); left.addSpacer();
   const foot = left.addStack(); foot.centerAlignContent(); text(foot, n.reps + " reps today", Font.systemFont(12), dim);
-  if (d.last) { foot.addSpacer(8); const u = foot.addStack(); u.setPadding(6, 6, 6, 6); text(u, "Undo", Font.semiboldSystemFont(12), white); act(u, "Undo last set", "undo"); }
-  left.addSpacer(6); buttons(left, 29, 36);
-  if (family !== "small") { row.addSpacer(12); row.addImage(grid(log)).imageSize = new Size(150, 113); }
+  if (d.last && !second) { foot.addSpacer(8); const u = foot.addStack(); u.setPadding(6, 6, 6, 6); text(u, "Undo", Font.semiboldSystemFont(12), white); act(u, "Undo last set", "undo"); }
+  if (family !== "small") { row.addSpacer(12); row.addImage(grid(log)).imageSize = new Size(146, 110); }
   return w;
 }
 function grid(log) {

@@ -14,7 +14,7 @@ button{font:600 18px Barlow,system-ui,sans-serif;min-height:52px;padding:0 22px;
 <header><h1>Set it up on your iPhone</h1><p>Free, with no account. Pick one of the two ways below, because each keeps its own log.</p></header>
 <main>
 <h2>With a lock screen widget</h2>
-<p>This uses Scriptable, a free app. It has buttons to change reps and weight, record the set and switch exercise, right on your lock screen. The whole tracker opens inside Scriptable too. You need iOS 17 or later and the newest Scriptable.</p>
+<p>This uses Scriptable, a free app. It has a dial to change reps and weight, and buttons to record the set and switch exercise, right on your lock screen. The whole tracker opens inside Scriptable too. You need iOS 17 or later and the newest Scriptable.</p>
 <ol>
 <li>Install <a href="https://apps.apple.com/app/id1405459188">Scriptable from the App Store</a>.</li>
 <li>Copy the widget's code.<button id="c">Copy the code</button></li>
@@ -29,7 +29,10 @@ button{font:600 18px Barlow,system-ui,sans-serif;min-height:52px;padding:0 22px;
 <li><b>The buttons only open Scriptable:</b> update Scriptable in the App Store, then check that When Interacting is set to Run Script.</li>
 <li><b>It shows an error:</b> open Scriptable and tap Gym Reps. If it fails there too, delete all the code, copy it again above, and paste.</li></ul></div>
 <h2>Using the lock screen widget</h2>
-<ul><li><b>−</b> and <b>+</b> change the reps. Tap the exercise name to switch them to weight, and again to switch back.</li><li><b>✓</b> records the set. It remembers your weight and reps for next time.</li><li><b>›</b> goes to the next exercise, through every type.</li><li>To open the tracker, add the small round Scriptable widget too, set up the same way, and tap it. To undo a set, use the Home Screen widget or the tracker.</li></ul>
+<ul><li><b>‹</b> and <b>›</b> go back and forward through every exercise. Today's come first.</li><li>Below is a small dial, such as 9, <b>10 reps</b>, 11. Tap a number to turn the dial to it. Tap the middle to switch the dial between reps and weight.</li><li><b>✓</b> records the set. It remembers your weight and reps for next time.</li><li>To open the tracker, add the small round Scriptable widget too, set up the same way, and tap it. To undo a set, use the Home Screen widget or the tracker.</li></ul>
+<h2>Add a second widget with bigger dials</h2>
+<ol><li>Add another wide Scriptable widget beside the first, with the same Script and Run Script settings.</li><li>In this one only, type <b>dial</b> as the Parameter. Leave Parameter empty in the first widget.</li></ol>
+<p>It shows weight and reps together, with five numbers each. Tap a number to jump to it, then press <b>✓</b> in the first widget. After you change exercise, the second widget may still show the old one. Tap any number on it once to update it.</p>
 <p class="m">iPhone decides when a widget refreshes, so after recording in the tracker it can take a few minutes to catch up.</p>
 <h2>Without the lock screen</h2>
 <ol><li>Open <a href="./">the tracker</a> in Safari.</li><li>Tap Share, then Add to Home Screen.</li><li>Always log from the new icon, not from Safari. They keep separate logs.</li></ol>
