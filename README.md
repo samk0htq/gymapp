@@ -15,3 +15,5 @@ There is no account and nothing to pay. Each person's log stays on their own pho
 | `sw.js`, `manifest.webmanifest` | Let the tracker work offline and install to the Home Screen |
 
 The Barlow fonts are used under the Open Font License, in `fonts/OFL.txt`.
+
+When you change `GymReps.js`, raise `VERSION` in it. Phones then offer the update after the tracker is closed.

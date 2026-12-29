@@ -61,6 +61,7 @@ button{cursor:pointer;font-weight:600}button:disabled,select:disabled{opacity:.5
 label.ck{display:flex;gap:8px;align-items:center;min-height:44px}label.ck input{width:20px;height:20px;accent-color:var(--field)}
 details{margin-top:28px;border-top:1px solid var(--line);padding-top:6px}summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
 summary::before{content:"+";font-size:22px;width:24px}details[open] summary::before{content:"–"}
+#pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:12px 24px;margin-bottom:12px}#pick b{display:block;margin-top:6px}
 #split{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:12px;margin:8px 0 16px}#split label{display:grid;gap:4px;font-weight:600}
 .one{display:flex;gap:8px;margin-top:14px}.one button{min-height:52px;font-size:17px}.one .pri{flex:1}
 /* dial */
@@ -108,6 +109,7 @@ a{color:inherit}[hidden]{display:none!important}
   <div id="sug"></div>
   <form id="own"><input type="text" id="nm" list="nms" maxlength="60" placeholder="Or type any exercise" aria-label="Exercise name" autocomplete="off"><datalist id="nms"></datalist><label class="ck"><input type="checkbox" id="tm">Timed, in seconds</label><button class="pri">Add</button></form>
  </div>
+ <details id="mine"><summary>Choose my exercises</summary><p class="mute sm" style="margin-bottom:8px">Untick the ones you never do, and they disappear from the lists and your lock screen. Sets you have already logged are kept.</p><div id="pick"></div></details>
  <details><summary>Change my weekly split</summary><div id="split"></div><p class="mute sm">Days you have already logged keep the training they were logged under.</p></details>
 </div></section>
 
@@ -139,7 +141,7 @@ const D=s=>{const[a,b,c]=s.split('-');return new Date(+a,b-1,+c)},plus=(s,n)=>{c
 const wd=s=>(D(s).getDay()+6)%7,mon=s=>plus(s,-wd(s)),today=()=>iso(new Date());
 const say=(s,o)=>D(s).toLocaleDateString('en-GB',o||{weekday:'short',day:'numeric',month:'short'}),long=s=>say(s,{weekday:'long',day:'numeric',month:'long'});
 const N=n=>Number(n).toLocaleString('en-US',{maximumFractionDigits:2}),pl=(n,w)=>N(n)+' '+w+(n===1?'':'s');
-let days=new Map,cfg={split:['push','pull','legs','abs','push','pull','rest'],unit:'kg'},cfgOk=true;
+let days=new Map,cfg={split:['push','pull','legs','abs','push','pull','rest'],unit:'kg',hide:[]},cfgOk=true;
 let sel=today(),range='12',fex='',ex='',met='',seen=today();
 const W=kg=>kg==null?null:Math.round((cfg.unit==='lb'?kg/LB:kg)*100)/100,wt=kg=>N(W(kg))+' '+cfg.unit;
 const num=v=>{const n=parseFloat(String(v).replace(',','.'));return isFinite(n)&&n>=0?n:null};
@@ -147,7 +149,7 @@ const typeOf=s=>{const t=days.get(s)?.type;return TY[t]?t:cfg.split[wd(s)]};
 const good=e=>(e.sets||[]).filter(s=>s.r>0),ents=s=>(days.get(s)?.entries||[]).filter(e=>good(e).length);
 const sum=(a,f)=>a.reduce((t,x)=>t+f(x),0),reps=e=>e.timed?0:sum(good(e),s=>s.r);
 const top=e=>Math.max(0,...good(e).map(s=>s.w||0)),best=e=>{const t=top(e);return sum(good(e).filter(s=>(s.w||0)===t),s=>s.r)};
-const key=n=>String(n).trim().toLowerCase();
+const key=n=>String(n).trim().toLowerCase(),vis=n=>!cfg.hide.includes(key(n));
 function sessions(n){const k=key(n),o=[];for(const s of [...days.keys()].sort()){const e=ents(s).filter(e=>key(e.name)===k);if(e.length)o.push({s,name:e[0].name,timed:!!e[0].timed,sets:e.flatMap(good)})}return o}
 const prev=(n,s)=>sessions(n).filter(x=>x.s<s).pop();
 function cmp(a,b){if(!b||!good(a).length)return null;const x=top(a),y=top(b),u=a.timed?' sec':' reps';
@@ -212,7 +214,7 @@ function fill(e){const{i,p,w:gw,r:gr}=guess(e),lb=cfg.unit==='lb',st=lb?5:2.5;
 function openDial(id){const e=days.get(sel).entries.find(x=>x.id===id);if(!e)return;dialId=id;quick=false;fill(e)}
 /* quick recording: today's exercises first, then every other one */
 function plan(){const ty=typeOf(sel),have=(days.get(sel)?.entries||[]).map(e=>e.name),src=[...days.keys()].filter(s=>s<sel&&days.get(s).type===ty&&ents(s).length).sort().pop();
- const uniq=a=>a.filter((n,i)=>a.findIndex(m=>key(m)===key(n))===i),day=uniq([...have,...(src?ents(src).map(e=>e.name):LIB[ty].slice(0,5))]);return{day,all:uniq([...day,...LIB[ty],...names(),...Object.values(LIB).flat()])}}
+ const uniq=a=>a.filter((n,i)=>a.findIndex(m=>key(m)===key(n))===i),day=uniq([...have,...(src?ents(src).map(e=>e.name).filter(vis):LIB[ty].filter(vis).slice(0,5))]);return{day,all:uniq([...day,...[...LIB[ty],...names(),...Object.values(LIB).flat()].filter(vis)])}}
 const open=n=>{const e=entry(n);return!e||nextSet(e)<e.sets.length};
 function showQuick(n,msg,un){qn=n;qundo=un||null;const{day,all}=plan();
  $('de').innerHTML=`<optgroup label="Today">${day.map(x=>opt(x,x+(open(x)?'':' ✓'),n)).join('')}</optgroup><optgroup label="Every exercise">${all.slice(day.length).map(x=>opt(x,x,n)).join('')}</optgroup>`;
@@ -237,12 +239,17 @@ function drawLog(){
   ${(g=>g.known?`<div class="one"><button class="pri" data-a="same">✓ Set ${g.i+1}: ${g.w?wt(g.w)+' × ':''}${Number(g.r)}${e.timed?' sec':g.w?'':' reps'}</button><button data-a="dial">Change</button></div>`:`<div class="one"><button class="pri" data-a="dial">Record set ${g.i+1}</button></div>`)(guess(e))}</article>`}).join('')||`<p class="mute" style="grid-column:1/-1">${fut?'This day is still ahead. You can add its exercises now and fill in the reps when you train.':ty==='rest'?'Rest day. Nothing to log, unless you trained anyway.':'Nothing logged for '+esc(TY[ty].toLowerCase())+' on this day yet. Add your first exercise below.'}</p>`;
  const have=new Set(l.map(e=>key(e.name))),src=[...days.keys()].filter(s=>s<sel&&days.get(s).type===ty&&ents(s).length).sort().pop();
  const used=[];for(const s of [...days.keys()].sort().reverse())if(days.get(s).type===ty)for(const e of ents(s))if(!used.some(n=>key(n)===key(e.name)))used.push(e.name);
- const left=[...used,...LIB[ty].filter(n=>!used.some(u=>key(u)===key(n)))].filter(n=>!have.has(key(n)));
- const miss=src?ents(src).filter(e=>!have.has(key(e.name))):[];
+ const left=[...used,...LIB[ty].filter(n=>!used.some(u=>key(u)===key(n)))].filter(n=>!have.has(key(n))&&vis(n));
+ const miss=src?ents(src).filter(e=>!have.has(key(e.name))&&vis(e.name)):[];
  $('sug').innerHTML=(miss.length&&!l.length?`<button class="pri" data-copy="${src}">Same ${pl(miss.length,'exercise')} as ${say(src)}</button>`:'')+left.slice(0,14).map(n=>`<button data-n="${esc(n)}">${esc(n)}</button>`).join('');
  $('nms').innerHTML=[...new Set([...names(),...Object.values(LIB).flat()])].map(n=>`<option value="${esc(n)}">`).join('');
 }
-function drawSplit(){$('split').innerHTML=WD.map((d,i)=>`<label>${say(plus('2024-01-01',i),{weekday:'long'})}<select id="sp${i}" data-i="${i}" ${cfgOk?'':'disabled'}>${Object.entries(TY).map(([k,l])=>opt(k,l,cfg.split[i])).join('')}</select></label>`).join('')}
+function drawPick(){const done=new Set,row=n=>done.has(key(n))?'':(done.add(key(n)),`<label class="ck"><input type="checkbox" data-n="${esc(n)}"${vis(n)?' checked':''}>${esc(n)}</label>`);
+ const g=['push','pull','legs','abs','full'].map(t=>[TY[t],LIB[t]]);g.splice(4,1,['Other',LIB.full]);const lib=new Set(Object.values(LIB).flat().map(key));g.push(['My own',names().filter(n=>!lib.has(key(n)))]);
+ $('pick').innerHTML=g.map(([l,a])=>{const h=a.map(row).join('');return h&&`<div><b>${l}</b>${h}</div>`}).join('')}
+$('mine').ontoggle=()=>{if($('mine').open)drawPick()};
+$('pick').onchange=e=>{const k=key(e.target.dataset.n);cfg.hide=cfg.hide.filter(h=>h!==k);if(!e.target.checked)cfg.hide.push(k);saveCfg();drawLog()};
+function drawSplit(){if($('mine').open)drawPick();$('split').innerHTML=WD.map((d,i)=>`<label>${say(plus('2024-01-01',i),{weekday:'long'})}<select id="sp${i}" data-i="${i}" ${cfgOk?'':'disabled'}>${Object.entries(TY).map(([k,l])=>opt(k,l,cfg.split[i])).join('')}</select></label>`).join('')}
 let pts=[];
 function drawProg(){const ns=names();$('pg').hidden=!ns.length;$('pe').hidden=!!ns.length;$('csv').hidden=!ns.length;if(!ns.length)return;
  if(!ns.some(n=>key(n)===key(ex)))ex=ns[0];
@@ -273,7 +280,7 @@ const lim=(v,m)=>v!=null&&isFinite(v)&&v>=0?Math.min(+v,m):null;
 function read(o){if(!o||typeof o!=='object'||!o.days||typeof o.days!=='object')return false;const m=new Map;
  for(const[s,d]of Object.entries(o.days)){if(!/^\d{4}-\d\d-\d\d$/.test(s)||iso(D(s))!==s||!Array.isArray(d?.entries))continue;
   m.set(s,{date:s,type:TY[d.type]?d.type:'full',entries:d.entries.filter(e=>e&&e.name&&Array.isArray(e.sets)).map(e=>({id:String(e.id||nid()),name:String(e.name).slice(0,60),timed:!!e.timed,sets:e.sets.slice(0,50).map(x=>({w:lim(x?.w,1200),r:lim(x?.r,9999)}))}))})}
- days=m;const c=o.cfg;if(c){if(Array.isArray(c.split)&&c.split.length===7&&c.split.every(t=>TY[t]))cfg.split=[...c.split];cfg.unit=c.unit==='lb'?'lb':'kg'}return true}
+ days=m;const c=o.cfg;if(c){if(Array.isArray(c.split)&&c.split.length===7&&c.split.every(t=>TY[t]))cfg.split=[...c.split];cfg.unit=c.unit==='lb'?'lb':'kg';cfg.hide=Array.isArray(c.hide)?c.hide.slice(0,300).map(n=>key(n).slice(0,60)):[]}return true}
 let told=null,unsent=false;
 function save(){try{if(host){unsent=true;push()}else localStorage.setItem(KEY,dump());stat('Saved on this phone')}catch{stat('This could not be saved. Your storage may be full or blocked.')}}
 let stale=false;function push(){if(!told||!(unsent||stale))return;const f=told;told=null;if(unsent){unsent=false;f(dump())}else{stale=false;f('sync')}}
@@ -295,8 +302,8 @@ function mk(n,timed){const p=prev(n,sel);return{id:nid(),name:p?.name||n,timed:p
 function addEx(list){edit(d=>{for(const[n,t]of list)if(!d.entries.some(e=>key(e.name)===key(n)))d.entries.push(mk(n,t))});drawWeek();drawLog()}
 let undo,tt;function toast(m,fn){undo=fn;$('toast').firstChild.textContent=m;$('toast').lastChild.hidden=!fn;$('toast').style.display='flex';clearTimeout(tt);tt=setTimeout(()=>$('toast').style.display='none',7000)}
 $('toast').lastChild.onclick=()=>{$('toast').style.display='none';undo?.()};
-$('sug').onclick=e=>{const b=e.target.closest('button');if(!b)return;b.dataset.copy?addEx(ents(b.dataset.copy).map(x=>[x.name,x.timed])):addEx([[b.dataset.n]])};
-$('own').onsubmit=e=>{e.preventDefault();const v=$('nm').value.trim().replace(/\s+/g,' ');if(!v)return $('nm').focus();const k=[...names(),...Object.values(LIB).flat()].find(n=>key(n)===key(v))||v;addEx([[k,$('tm').checked]]);$('nm').value='';$('tm').checked=false};
+$('sug').onclick=e=>{const b=e.target.closest('button');if(!b)return;b.dataset.copy?addEx(ents(b.dataset.copy).filter(x=>vis(x.name)).map(x=>[x.name,x.timed])):addEx([[b.dataset.n]])};
+$('own').onsubmit=e=>{e.preventDefault();const v=$('nm').value.trim().replace(/\s+/g,' ');if(!v)return $('nm').focus();const k=[...names(),...Object.values(LIB).flat()].find(n=>key(n)===key(v))||v;if(!vis(k)){cfg.hide=cfg.hide.filter(h=>h!==key(k));drawSplit()}addEx([[k,$('tm').checked]]);$('nm').value='';$('tm').checked=false};
 $('cards').addEventListener('input',e=>{const f=e.target.dataset.f;if(!f)return;const id=e.target.closest('.card').dataset.e,i=+e.target.closest('.set').dataset.i;let n=num(e.target.value);if(n!=null)n=f==='w'?(cfg.unit==='lb'?Math.min(n,2500)*LB:Math.min(n,1200)):Math.min(Math.round(n),9999);
  edit(d=>{const s=d.entries.find(x=>x.id===id)?.sets[i];if(s)s[f]=n});const en=days.get(sel).entries.find(x=>x.id===id);if(en)e.target.closest('.card').querySelector('.cc').innerHTML=chip(en);drawYear();drawWeek()});
 $('cards').addEventListener('change',drawProg);

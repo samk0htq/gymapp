@@ -1,6 +1,7 @@
 // Gym Reps: free iPhone lock screen widget and tracker, for the Scriptable app.
 // Your log stays on this phone in Scriptable's folder, with a copy in your iCloud Drive if you use it.
 const APP = "https://samk0htq.github.io/gymapp/";
+const VERSION = 10; // raise this with every change, or phones are not offered the update
 
 const TYPES = { push: "Chest and shoulders", pull: "Back and arms", legs: "Legs", abs: "Abs", full: "Full body", rest: "Rest day" };
 // the same lists as the tracker; the first five are a new user's plan for the day
@@ -67,12 +68,13 @@ function next(log, d = draft()) {
   const type = own ? own.type : log.cfg.split[(now.getDay() + 6) % 7];
   const before = Object.keys(log.days).filter(s => s < day && log.days[s].type === type && log.days[s].entries.some(e => good(e).length)).sort().pop();
   const add = (list, more) => { for (const n of more) if (!list.some(m => key(m) === key(n))) list.push(n); return list; };
-  const today = add(entries.map(e => e.name), before ? log.days[before].entries.filter(e => good(e).length).map(e => e.name) : LIB[type].slice(0, 5));
-  const all = add(add([...today], [...LIB[type], ...Object.values(LIB).flat()]), Object.keys(log.days).sort().reverse().flatMap(s => log.days[s].entries.map(e => e.name)));
+  const hide = log.cfg.hide || [], show = list => list.filter(n => !hide.includes(key(n)));
+  const today = add(entries.map(e => e.name), before ? log.days[before].entries.filter(e => good(e).length).map(e => e.name).filter(n => !hide.includes(key(n))) : show(LIB[type]).slice(0, 5));
+  const all = add(add([...today], show([...LIB[type], ...Object.values(LIB).flat()])), show(Object.keys(log.days).sort().reverse().flatMap(s => log.days[s].entries.map(e => e.name))));
   const at = e => { const i = e.sets.findIndex(s => !(s.r > 0)); return i < 0 ? e.sets.length : i; };
   const find = n => entries.find(e => key(e.name) === key(n));
   const name = d.name || today.find(n => { const e = find(n); return !e || at(e) < e.sets.length; });
-  const out = { day, type, all, sets: entries.reduce((t, e) => t + good(e).length, 0), reps: entries.reduce((t, e) => t + (e.timed ? 0 : good(e).reduce((a, s) => a + s.r, 0)), 0) };
+  const out = { day, type, all, hide, sets: entries.reduce((t, e) => t + good(e).length, 0), reps: entries.reduce((t, e) => t + (e.timed ? 0 : good(e).reduce((a, s) => a + s.r, 0)), 0) };
   if (!name) return out;
   const p = last(log, name, day), e = find(name) || { id: "s" + Date.now(), name, timed: p ? p.timed : TIMED.includes(name), sets: p ? p.sets.map(s => ({ w: s.w, r: null })) : [0, 0, 0].map(() => ({ w: null, r: null })) };
   const i = at(e), b = e.sets[i - 1], q = p && p.sets[i], z = p && p.sets[p.sets.length - 1], pick = (...a) => a.find(x => x != null);
@@ -100,11 +102,35 @@ const timers = []; // kept, so that a running timer is not cleaned up
 const wait = async ms => { const end = Date.now() + ms; while (Date.now() < end) await new Promise(ok => timers.push(Timer.schedule(Math.max(50, end - Date.now()), false, ok))); };
 async function say(title, message) { const a = new Alert(); a.title = title; a.message = message + "\n\nYour saved sets are safe."; a.addCancelAction("OK"); await a.present(); }
 
+// ---- updates: looked for while the tracker is open, and installed only when Update is tapped ----
+async function findUpdate() {
+  const r = new Request(APP + "GymReps.js?now=" + Date.now()); r.timeoutInterval = 12;
+  const code = await r.loadString(), v = /^const VERSION = (\d+);/m.exec(code);
+  if (r.response.statusCode !== 200 || !v || +v[1] <= VERSION) return null;
+  if (!code.startsWith("// Gym Reps") || !code.trimEnd().endsWith("Script.complete();")) throw new Error("the update did not download properly");
+  new (Object.getPrototypeOf(async () => {}).constructor)(code); // reads it for mistakes, without running it
+  return code;
+}
+async function offerUpdate(code) {
+  const a = new Alert(); a.title = "Update available"; a.message = "There is a new version of your gym widget. Your saved sets and exercise choices stay. If you changed the code yourself, those changes are replaced.";
+  a.addAction("Update"); a.addCancelAction("Not now");
+  if (await a.present() !== 0) return;
+  try {
+    const mine = module.filename, disk = /iCloud~/.test(mine) ? FileManager.iCloud() : fm;
+    fm.writeString(fm.joinPath(dir, "gym-previous-version.js"), disk.readString(mine));
+    disk.writeString(mine, code);
+    if (disk.readString(mine) !== code) throw new Error("the script could not be changed");
+    await download().catch(e => console.log("No new page: " + e));
+    await say("Updated", "The widget changes by itself in a few minutes.");
+  } catch (e) { await say("Could not update", "Copy the code by hand from " + APP + "setup.html (" + e.message + ")"); }
+}
+
 async function openTracker(log) {
   let html = fm.fileExists(PAGE) ? fm.readString(PAGE) : "";
   const saved = right(html);
-  try { if (!saved) html = await download(); } catch (e) { return say("Could not download the tracker", "Check your internet connection, then press play again. (" + e.message + ")"); }
-  if (saved) download().catch(e => console.log("No update: " + e)); // the newest version is used next time
+  const current = saved && html.includes('id="pick"'); // an older page still works, but lacks the exercise choices
+  try { if (!current) html = await download(); } catch (e) { if (!saved) return say("Could not download the tracker", "Check your internet connection, then press play again. (" + e.message + ")"); }
+  if (current) download().catch(e => console.log("No update: " + e)); // the newest version is used next time
 
   const safe = o => JSON.stringify(o).replace(/</g, "\\u003c");
   // an error inside the page is written on the page, so it can never be just a dark screen
@@ -137,9 +163,12 @@ async function openTracker(log) {
     }
   };
   listen().catch(e => console.log(e));
+  const update = findUpdate().catch(e => { console.log("No update: " + e); return null; });
   await wv.present(true);
   await wait(400); // let a last change arrive
   if (fm.fileExists(DATA)) copyToCloud();
+  const code = await Promise.race([update, wait(3000)]);
+  if (code) await offerUpdate(code);
 }
 
 // ---- recording without opening anything ----
@@ -174,7 +203,7 @@ function press(log, id) {
   if (id.startsWith("pick|")) return keep({ day: n.day, name: id.slice(5), last: d.last });
   if (id === "next" || id === "back") {
     const i = n.name ? n.all.findIndex(x => key(x) === key(n.name)) : -1;
-    return keep({ day: n.day, name: n.all[id === "next" ? (i + 1) % n.all.length : (Math.max(i, 0) + n.all.length - 1) % n.all.length], last: d.last });
+    return n.all.length && keep({ day: n.day, name: n.all[id === "next" ? (i + 1) % n.all.length : (Math.max(i, 0) + n.all.length - 1) % n.all.length], last: d.last });
   }
   if (!n.name) return;
   if (id === "record") return record(log);
@@ -248,8 +277,9 @@ function widget(log, family) {
   };
   const picker = (to, wide) => {
     const known = Object.values(GROUPS).flat().map(key), own = n.all.filter(x => !known.includes(key(x))), first = TODAY[n.type] || [];
-    const open = d.menu === "Mine" ? own : GROUPS[d.menu], per = open ? 4 : 6, cols = open ? 2 : 3;
-    const items = open || [...first, ...Object.keys(GROUPS).filter(g => !first.includes(g))];
+    const shown = g => GROUPS[g].filter(x => !n.hide.includes(key(x)));
+    const open = d.menu === "Mine" ? own : GROUPS[d.menu] && shown(d.menu), per = open ? 4 : 6, cols = open ? 2 : 3;
+    const items = open || [...first, ...Object.keys(GROUPS).filter(g => !first.includes(g))].filter(g => shown(g).length);
     const pages = Math.max(1, Math.ceil(items.length / per)), from = (d.page || 0) % pages * per, side = 22, width = Math.floor((wide - side - cols * 3) / cols);
     const box = to.addStack(); box.layoutVertically(); box.spacing = 4;
     const add = (row, label, id, w0, spoken, size) => {
