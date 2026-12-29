@@ -11,7 +11,7 @@
 @font-face{font-family:Barlow;font-weight:600;font-display:swap;src:url(fonts/barlow-latin-600-normal.woff2)}
 @font-face{font-family:'Barlow Semi Condensed';font-weight:600;font-display:swap;src:url(fonts/barlow-semi-condensed-latin-600-normal.woff2)}
 @font-face{font-family:'Barlow Semi Condensed';font-weight:700;font-display:swap;src:url(fonts/barlow-semi-condensed-latin-700-normal.woff2)}
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c1326);--ink:light-dark(#0d1833,#eef2ff);--mute:light-dark(#53607f,#a3b0d1);--line:light-dark(#d5dbea,#2a3657);--soft:light-dark(#eef2fc,#162040);--field:light-dark(#1242a8,#102f78);--blue:light-dark(#1242a8,#8fb0ff);--yel:#ffd23f;--good:light-dark(#0a6b3d,#6fdca4);--bad:light-dark(#b3261e,#ffa79f)}
+:root{--pale:#d5e1ff;color-scheme:light dark;--bg:light-dark(#ffffff,#0c1326);--ink:light-dark(#0d1833,#eef2ff);--mute:light-dark(#53607f,#a3b0d1);--line:light-dark(#d5dbea,#2a3657);--soft:light-dark(#eef2fc,#162040);--field:light-dark(#1242a8,#102f78);--blue:light-dark(#1242a8,#8fb0ff);--yel:#ffd23f;--good:light-dark(#0a6b3d,#6fdca4);--bad:light-dark(#b3261e,#ffa79f)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
@@ -30,23 +30,23 @@ button{cursor:pointer;font-weight:600}button:disabled,select:disabled{opacity:.5
 /* year */
 #year{background:var(--field);color:#fff}#year select{background:#fff;color:#0d1833;border:0;max-width:100%}
 #stats{display:flex;flex-wrap:wrap;gap:14px 40px;margin:20px 0 18px}
-#stats .num{font-size:clamp(30px,5vw,44px);display:block}#stats span:last-child{font-size:15px;color:#d5e1ff}
+#stats .num{font-size:clamp(30px,5vw,44px);display:block}#stats span:last-child{font-size:15px;color:var(--pale)}
 #gridbox{overflow-x:auto;padding:4px 4px 10px 0;scrollbar-color:#7da3f0 transparent}
 #grid{display:grid;gap:3px;width:max-content;min-width:100%;position:relative}
-#grid .m,#grid .d{font-size:13px;line-height:1;color:#d5e1ff;white-space:nowrap}
+#grid .m,#grid .d{font-size:13px;line-height:1;color:var(--pale);white-space:nowrap}
 #grid .m{height:18px;overflow:visible}#grid .d{position:sticky;left:0;background:var(--field);display:flex;align-items:center;padding-right:6px;z-index:2}
 #grid button{all:unset;box-sizing:border-box;cursor:pointer;aspect-ratio:1;border-radius:3px;background:var(--c)}
 #grid button.fut{background:none;box-shadow:inset 0 0 0 1px #ffffff26;cursor:default}
 #grid button.today{box-shadow:inset 0 0 0 2px var(--yel)}
 #grid button.sel{outline:3px solid var(--yel);outline-offset:0;z-index:1}
 #grid button:focus-visible{outline:3px solid var(--yel);box-shadow:0 0 0 5px #0d1833}
-.key{display:flex;align-items:center;gap:4px;font-size:14px;color:#d5e1ff}.key i{width:14px;height:14px;border-radius:3px}
+.key{display:flex;align-items:center;gap:4px;font-size:14px;color:var(--pale)}.key i{width:14px;height:14px;border-radius:3px}
 #tip{position:fixed;z-index:9;pointer-events:none;background:#0d1833;color:#fff;padding:7px 10px;border-radius:7px;font-size:14px;line-height:1.35;max-width:240px;box-shadow:0 4px 16px #0006;display:none}
 /* week */
 #week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:18px 0 26px}
 #week button{min-height:92px;padding:10px;text-align:left;display:flex;flex-direction:column;align-items:flex-start;line-height:1.2;background:var(--soft);border-color:transparent}
 #week b{font-size:15px}#week span{font-size:14px;font-weight:500;color:var(--mute)}#week em{font-style:normal;font-size:14px;margin-top:auto;font-weight:600}
-#week button[aria-pressed=true]{background:var(--field);color:#fff}#week button[aria-pressed=true] span{color:#d5e1ff}
+#week button[aria-pressed=true]{background:var(--field);color:#fff}#week button[aria-pressed=true] span{color:var(--pale)}
 #cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:14px;margin-top:18px;align-items:start}
 .card{background:var(--soft);border-radius:12px;padding:16px}
 .card .top{display:flex;align-items:center;gap:8px}.card h3{flex:1;overflow-wrap:anywhere}
@@ -84,20 +84,29 @@ table{border-collapse:collapse;width:100%;font-size:15px;font-variant-numeric:ta
 #hist{max-height:300px;overflow:auto;margin-top:12px}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#0d1833;color:#fff;border-radius:10px;padding:6px 8px 6px 16px;display:none;align-items:center;gap:12px;z-index:8;box-shadow:0 4px 20px #0007;max-width:calc(100vw - 32px)}#toast button{color:#0d1833}
 #year{padding-top:calc(clamp(24px,4vw,48px) + env(safe-area-inset-top))}#prog{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
-body.host #tipbar+#year{padding-top:calc(60px + env(safe-area-inset-top))}#ver{margin:0 0 8px;font-size:15px;color:#d5e0fb}#ver.new{background:var(--yel);color:#0d1833;border-radius:10px;padding:8px 12px;font-weight:600}
+body.host #tipbar+#year{padding-top:calc(60px + env(safe-area-inset-top))}#ver{margin:0 0 8px;font-size:15px;color:var(--pale)}#ver.new{background:var(--yel);color:#0d1833;border-radius:10px;padding:8px 12px;font-weight:600}
 #tipbar{background:var(--yel);color:#0d1833;padding:calc(12px + env(safe-area-inset-top)) max(5vw,16px) 12px}#tipbar+#year{padding-top:24px}
 #quick{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));z-index:7;min-height:56px;padding:0 24px;border-radius:28px;font-size:18px;box-shadow:0 4px 18px #0006}
 #dq{display:flex;gap:8px;margin-top:14px}#dq select{flex:1}#dq button{width:52px;padding:0;font-size:24px}#dm{min-height:44px;display:flex;align-items:center;justify-content:space-between;font-weight:600;color:var(--good)}
 a{color:inherit}[hidden]{display:none!important}
 @media(max-width:760px){#pg{grid-template-columns:minmax(0,1fr)}#exl{max-height:300px}
 #week{display:flex;overflow-x:auto;scroll-snap-type:x proximity;margin-inline:-16px;padding:4px 16px}#week button{flex:0 0 112px;scroll-snap-align:center}#stats{gap:12px 28px}}
+/* colours taken from the lock screen: --wall is a dark wallpaper colour and --tint a light clock colour */
+html{background:var(--field)}
+:root.look{--bg:var(--wall);--yel:var(--tint);--blue:var(--tint);--ink:color-mix(in srgb,var(--tint) 14%,#fff);--mute:color-mix(in srgb,var(--tint) 45%,#a9a9b2);--pale:color-mix(in srgb,var(--tint) 55%,#fff);--line:color-mix(in srgb,var(--tint) 32%,var(--wall));--soft:color-mix(in srgb,var(--tint) 13%,var(--wall));--field:color-mix(in srgb,var(--tint) 24%,var(--wall))}
+.look #year{background:var(--wall)}.look #grid .d{background:var(--wall)}.look #year select{background:var(--field);color:#fff}
+#look{border:0;border-radius:18px;padding:20px;width:min(calc(100% - 32px),420px);background:var(--bg);color:var(--ink)}#look::backdrop{background:#0009}
+#sw{display:flex;flex-wrap:wrap;gap:12px;margin:16px 0}#sw button,#sw input{width:48px;height:48px;min-height:48px;padding:0;border-radius:50%;border:2px solid var(--line);background:var(--s)}#sw [aria-pressed=true]{outline:3px solid var(--ink);outline-offset:2px}
+#sw input{overflow:hidden;-webkit-appearance:none;appearance:none;cursor:pointer}#sw input::-webkit-color-swatch-wrapper{padding:0}#sw input::-webkit-color-swatch{border:0}
+#lk{background:none;border:1px solid currentColor;margin-left:auto;padding:0 14px}
+#look .go{width:100%;min-height:52px}
 </style></head><body>
 <div id="tipbar" hidden><b>On iPhone, install this first.</b> In Safari tap Share, then Add to Home Screen, and log your sets from that icon. What you log in Safari does not move to it. Want it on your lock screen? <a href="setup.html">Set up the widget instead</a>.</div>
 <section id="year" class="band"><p id="ver" hidden></p><div class="in">
- <div class="row"><h1>Gym progress</h1><div class="row push"><select id="fex" aria-label="Exercise shown in the grid"></select><select id="range" aria-label="Period"></select></div></div>
+ <div class="row"><h1>Gym progress</h1><button id="lk">Colours</button><div class="row push"><select id="fex" aria-label="Exercise shown in the grid"></select><select id="range" aria-label="Period"></select></div></div>
  <div id="stats"></div>
  <div id="gridbox"><div id="grid"></div></div>
- <div class="row" style="margin-top:8px"><p id="sum" aria-live="polite"></p><div class="key push"><span id="keyl">Fewer reps</span><i style="background:#2f5ab5"></i><i style="background:#5f8ae6"></i><i style="background:#94b3f5"></i><i style="background:#c6d7fc"></i><i style="background:#fff"></i><span>More</span></div></div>
+ <div class="row" style="margin-top:8px"><p id="sum" aria-live="polite"></p><div class="key push"><span id="keyl">Fewer reps</span><i style="background:var(--r0,#2f5ab5)"></i><i style="background:var(--r1,#5f8ae6)"></i><i style="background:var(--r2,#94b3f5)"></i><i style="background:var(--r3,#c6d7fc)"></i><i style="background:var(--r4,#ffffff)"></i><span>More</span></div></div>
 </div></section>
 
 <section class="band" id="log"><div class="in">
@@ -123,7 +132,9 @@ a{color:inherit}[hidden]{display:none!important}
  <div class="row"><button id="bk">Save a backup</button><button id="rs">Load a backup</button><input type="file" id="rf" accept=".json,application/json" hidden></div>
  <p class="sm" style="margin-top:24px"><a href="setup.html" id="su">Put it on your lock screen</a></p>
 </div></section>
-<dialog id="dial" aria-labelledby="dn"><div class="row"><h3 id="dn"></h3><button class="plain push" id="dx">Cancel</button></div><div id="dq"><button id="dp" aria-label="Previous exercise">‹</button><select id="de" aria-label="Exercise"></select><button id="dz" aria-label="Next exercise">›</button></div><p class="last" id="da" style="margin-bottom:0"></p>
+<dialog id="look" aria-labelledby="lkt"><div class="row"><h3 id="lkt">Colours</h3><button class="plain push" id="lkx">Done</button></div>
+<div id="sw"></div><button class="pri go" id="lkb">Match a lock screen screenshot</button><input type="file" id="lkf" accept="image/*" hidden>
+<p class="mute sm" id="lkm" role="status" style="margin-top:12px">Take a screenshot of your lock screen, then choose it here. The picture stays on your phone. Do it again if you change your wallpaper.</p></dialog><dialog id="dial" aria-labelledby="dn"><div class="row"><h3 id="dn"></h3><button class="plain push" id="dx">Cancel</button></div><div id="dq"><button id="dp" aria-label="Previous exercise">‹</button><select id="de" aria-label="Exercise"></select><button id="dz" aria-label="Next exercise">›</button></div><p class="last" id="da" style="margin-bottom:0"></p>
 <div class="wl"><span id="lw"></span><span id="lr"></span></div><div class="wh"><div class="wb"><div class="wheel" id="ww" tabindex="0" role="spinbutton"></div></div><div class="wb"><div class="wheel" id="wr" tabindex="0" role="spinbutton"></div></div></div>
 <button class="pri go" id="ds">Save set</button><div id="dm" role="status"><span></span><button class="plain" id="du" hidden>Undo</button></div></dialog><button class="pri" id="quick">Record a set</button><div id="tip"></div><div id="toast" role="status"><span></span><button class="pri">Undo</button></div>
 <script>
@@ -136,13 +147,13 @@ legs:['Squat','Leg press','Romanian deadlift','Leg extension','Leg curl','Hip th
 abs:['Crunch','Cable crunch','Hanging leg raise','Lying leg raise','Russian twist','Bicycle crunch','Plank','Side plank'],
 full:['Squat','Bench press','Deadlift','Seated cable row','Shoulder press','Plank'],rest:[]};
 const TIMED=new Set(['Plank','Side plank']),WD=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],LB=.45359237;
-const RAMP=['#2f5ab5','#5f8ae6','#94b3f5','#c6d7fc','#ffffff'];
+const RAMP=['#2f5ab5','#5f8ae6','#94b3f5','#c6d7fc','#ffffff'].map((c,i)=>`var(--r${i},${c})`);
 const p2=n=>String(n).padStart(2,'0'),iso=d=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());
 const D=s=>{const[a,b,c]=s.split('-');return new Date(+a,b-1,+c)},plus=(s,n)=>{const d=D(s);d.setDate(d.getDate()+n);return iso(d)};
 const wd=s=>(D(s).getDay()+6)%7,mon=s=>plus(s,-wd(s)),today=()=>iso(new Date());
 const say=(s,o)=>D(s).toLocaleDateString('en-GB',o||{weekday:'short',day:'numeric',month:'short'}),long=s=>say(s,{weekday:'long',day:'numeric',month:'long'});
 const N=n=>Number(n).toLocaleString('en-US',{maximumFractionDigits:2}),pl=(n,w)=>N(n)+' '+w+(n===1?'':'s');
-let days=new Map,cfg={split:['push','pull','legs','abs','push','pull','rest'],unit:'kg',hide:[]},cfgOk=true;
+let days=new Map,cfg={split:['push','pull','legs','abs','push','pull','rest'],unit:'kg',hide:[],look:null},cfgOk=true;
 let sel=today(),range='12',fex='',ex='',met='',seen=today();
 const W=kg=>kg==null?null:Math.round((cfg.unit==='lb'?kg/LB:kg)*100)/100,wt=kg=>N(W(kg))+' '+cfg.unit;
 const num=v=>{const n=parseFloat(String(v).replace(',','.'));return isFinite(n)&&n>=0?n:null};
@@ -271,17 +282,35 @@ function drawChart(){if($('pg').hidden)return;const z=sessions(ex),svg=$('ch'),w
  const q=pts[pts.length-1];o+=`<text class="v" x="${Math.min(q.x,w-4)}" y="${q.y-12}" text-anchor="${t1===t0?'middle':'end'}">${N(ys[ys.length-1])+u}</text><text x="${pts[0].x}" y="${H-8}" text-anchor="${t1===t0?'middle':'start'}">${say(z[0].s,{day:'numeric',month:'short'})}</text>`+(t1>t0?`<text x="${w-4}" y="${H-8}" text-anchor="end">${say(z[z.length-1].s,{day:'numeric',month:'short'})}</text>`:'')+'<circle id="hp" r="7" fill="var(--blue)" stroke="var(--yel)" stroke-width="3" visibility="hidden"/>';
  svg.innerHTML=o}
 const typing=()=>$('cards').contains(document.activeElement)&&document.activeElement.tagName==='INPUT';
-function draw(){drawYear();drawWeek();if(!typing())drawLog();drawProg()}
+function draw(){paint();drawYear();drawWeek();if(!typing())drawLog();drawProg()}
 function go(s){sel=s;drawYear();drawWeek();drawLog();scrollWeek()}
 
 /* saving: a file kept by the Scriptable widget when it hosts this page, else this browser's storage */
 const stat=t=>$('stat').textContent=t,KEY='gym-data',host=window.GYM;
+// ---- colours ----
+const HEX=/^#[0-9a-f]{6}$/i,lookOk=l=>l&&HEX.test(l.tint)&&HEX.test(l.wall)?{tint:l.tint,wall:l.wall}:null;
+const hsl=h=>{const[r,g,b]=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255),M=Math.max(r,g,b),m=Math.min(r,g,b),l=(M+m)/2,d=M-m;return[d?60*(M===r?((g-b)/d+6)%6:M===g?(b-r)/d+2:(r-g)/d+4):0,d?d/(1-Math.abs(2*l-1)):0,l]};
+const hex=([h,s,l])=>'#'+[0,8,4].map(n=>{const k=(n+h/30)%12;return Math.round(255*(l-s*Math.min(l,1-l)*Math.max(-1,Math.min(k-3,9-k,1)))).toString(16).padStart(2,'0')}).join('');
+// the clock colour is kept light and the wallpaper colour dark, so that text can always be read
+const lookFrom=(tint,wall)=>{const t=hsl(tint),w=hsl(wall);return{tint:hex([t[0],t[1],Math.max(t[2],.74)]),wall:hex([w[0],Math.min(w[1],.6),Math.min(w[2],.1)])}};
+const LOOKS=[['Blue',null],...[['Pink','#f59bff'],['Purple','#b9a2ff'],['Red','#ff9a93'],['Orange','#ffb86b'],['Yellow','#ffdf70'],['Green','#86e6a3'],['Teal','#7fdfe6'],['White','#f2f2f7']].map(([n,c])=>[n,lookFrom(c,'#000000')])];
+function paint(){const l=cfg.look,e=document.documentElement;e.classList.toggle('look',!!l);if(l)e.dataset.theme='dark';else delete e.dataset.theme;
+ const put=(k,v)=>v?e.style.setProperty(k,v):e.style.removeProperty(k);put('--tint',l?.tint);put('--wall',l?.wall);
+ [20,42,62,82,100].forEach((p,i)=>put('--r'+i,l&&`color-mix(in srgb,var(--tint) ${p}%,var(--wall))`));document.querySelector('meta[name=theme-color]').content=l?l.wall:'#1242a8';
+ const on=JSON.stringify(l);$('sw').innerHTML=LOOKS.map(([n,v],i)=>`<button data-i="${i}" aria-label="${n}" aria-pressed="${JSON.stringify(v)===on}" style="--s:${v?v.tint:'#1242a8'}"></button>`).join('')+`<input type="color" aria-label="Any colour" value="${l?l.tint:'#8fb0ff'}">`}
+const setLook=l=>{cfg.look=l;paint();saveCfg()};
+// reads the brightest strong colour around the clock, and the middle colour of the wallpaper
+function readShot(img){const w=300,h=Math.round(w*img.height/img.width),c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0,w,h);
+ const d=x.getImageData(0,0,w,h).data,top=[],all=[];
+ for(let i=0;i<d.length;i+=4){const y=Math.floor(i/4/w)/h,p=[d[i],d[i+1],d[i+2]],M=Math.max(...p),s=M?(M-Math.min(...p))/M:0;if(y<.6)all.push([p[0]*.3+p[1]*.6+p[2]*.1,p]);if(y>.05&&y<.36&&M>120)top.push([M*(.25+s),p])}
+ top.sort((a,b)=>b[0]-a[0]);const few=top.slice(0,Math.max(1,Math.round(w*h*.0008))),avg=(l,m)=>'#'+l.map(v=>Math.round(v/m).toString(16).padStart(2,'0')).join('');
+ return lookFrom(few.length?avg(few.reduce((a,[,p])=>a.map((v,k)=>v+p[k]),[0,0,0]),few.length):'#f2f2f7',avg(all.sort((a,b)=>a[0]-b[0])[all.length>>1][1],1))}
 const dump=()=>JSON.stringify({v:1,at:Date.now(),cfg,days:Object.fromEntries(days)});
 const lim=(v,m)=>v!=null&&isFinite(v)&&v>=0?Math.min(+v,m):null;
 function read(o){if(!o||typeof o!=='object'||!o.days||typeof o.days!=='object')return false;const m=new Map;
  for(const[s,d]of Object.entries(o.days)){if(!/^\d{4}-\d\d-\d\d$/.test(s)||iso(D(s))!==s||!Array.isArray(d?.entries))continue;
   m.set(s,{date:s,type:TY[d.type]?d.type:'full',entries:d.entries.filter(e=>e&&e.name&&Array.isArray(e.sets)).map(e=>({id:String(e.id||nid()),name:String(e.name).slice(0,60),timed:!!e.timed,sets:e.sets.slice(0,50).map(x=>({w:lim(x?.w,1200),r:lim(x?.r,9999)}))}))})}
- days=m;const c=o.cfg;if(c){if(Array.isArray(c.split)&&c.split.length===7&&c.split.every(t=>TY[t]))cfg.split=[...c.split];cfg.unit=c.unit==='lb'?'lb':'kg';cfg.hide=Array.isArray(c.hide)?c.hide.slice(0,300).map(n=>key(n).slice(0,60)):[]}return true}
+ days=m;const c=o.cfg;if(c){if(Array.isArray(c.split)&&c.split.length===7&&c.split.every(t=>TY[t]))cfg.split=[...c.split];cfg.unit=c.unit==='lb'?'lb':'kg';cfg.hide=Array.isArray(c.hide)?c.hide.slice(0,300).map(n=>key(n).slice(0,60)):[];cfg.look=lookOk(c.look)}return true}
 let told=null,unsent=false;
 function save(){try{if(host){unsent=true;push()}else localStorage.setItem(KEY,dump());stat('Saved on this phone')}catch{stat('This could not be saved. Your storage may be full or blocked.')}}
 let stale=false,touch=false,seenOnce=!document.hidden,away=false;function push(){if(!told||!(unsent||stale||touch))return;const f=told;told=null;if(touch){touch=false;f('touched')}else if(unsent){unsent=false;f(dump())}else{stale=false;f('sync')}}
@@ -338,6 +367,9 @@ const ios=/iPhone|iPad|iPod/.test(navigator.userAgent),app=navigator.standalone|
 $('tipbar').hidden=!ios||app||!!host;// Scriptable shows the page at another width than it was laid out for, so the newest week is brought back into view until the grid is touched
 {let still=true;const box=$('gridbox');box.addEventListener('pointerdown',()=>still=false);if(window.ResizeObserver)new ResizeObserver(()=>{if(still&&(range==='12'||+range===new Date().getFullYear()))box.scrollLeft=1e5}).observe(box)}
 if(host&&host.v){const v=$('ver');fetch('GymReps.js?now='+Date.now()).then(r=>r.ok?r.text():'').then(s=>{const m=/^const VERSION = (\d+);/m.exec(s);if(!m)return;const up=+m[1]>host.v;v.hidden=false;v.className=up?'new':'';v.textContent=up?'Update available. Tap the X to install it.':'Version '+host.v+', up to date'}).catch(()=>{})}
+$('lk').onclick=()=>$('look').showModal();$('lkx').onclick=()=>$('look').close();$('lkb').onclick=()=>$('lkf').click();
+$('sw').onclick=e=>{const i=e.target.dataset.i;if(i)setLook(LOOKS[i][1])};$('sw').onchange=e=>{if(e.target.type==='color')setLook(lookFrom(e.target.value,cfg.look?.wall||'#000000'))};
+$('lkf').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const u=URL.createObjectURL(f),img=new Image();try{img.src=u;await img.decode();setLook(readShot(img));$('lkm').textContent='Done. If it picked the wrong colour, tap one above.'}catch{$('lkm').textContent='That picture could not be read. Tap a colour above instead.'}URL.revokeObjectURL(u)};
 if(host){document.body.classList.add('host');$('su').hidden=true;if(host.quick)openQuick()}
 else{navigator.storage?.persist?.().catch(()=>{});if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})}
 }
