@@ -194,7 +194,7 @@ function press(log, id) {
 function widget(log, family) {
   const n = next(log), d = draft(), w = new ListWidget(), lock = (family || "").startsWith("accessory");
   w.refreshAfterDate = new Date(Date.now() + 15 * 60e3);
-  const text = (to, s, font, color) => { const t = to.addText(s); t.font = font; t.minimumScaleFactor = 0.6; t.lineLimit = 1; if (color) t.textColor = color; return t; };
+  const text = (to, s, font, color) => { const t = to.addText(s); t.font = font; t.minimumScaleFactor = 0.6; t.lineLimit = 1; if (color === "dim") { t.textOpacity = 0.65; if (!lock) t.textColor = Color.white(); } else if (color) t.textColor = color; return t; };
   const head = n.name || (n.type === "rest" ? "Rest day" : "Done for today");
   if (family === "accessoryInline") { text(w, n.name ? head + " " + amount(log, n) : head, Font.body()); return w; }
   if (family === "accessoryCircular") {
@@ -203,7 +203,8 @@ function widget(log, family) {
     text(w, n.sets === 1 ? "set" : "sets", Font.systemFont(11)).centerAlignText();
     return w;
   }
-  const white = Color.white(), dim = new Color("#FFFFFF", 0.65), bright = lock ? white : new Color("#FFD23F");
+  // on the lock screen no text colour is set, so iPhone gives it the colour picked for the clock and wallpaper
+  const white = lock ? null : Color.white(), dim = "dim", bright = lock ? null : new Color("#FFD23F");
   const act = (stack, label, id) => { if (typeof stack.setAction === "function") stack.setAction(label, { id }); };
   // two rows: ‹ exercise ›, then a dial of three numbers and ✓. A tap on the middle switches the dial between reps and weight.
   const lb = log.cfg.unit === "lb", unit = w0 => (w0 ? Math.round((lb ? w0 / LB : w0) * 10) / 10 : 0);
@@ -212,16 +213,16 @@ function widget(log, family) {
     const c = row.addStack(); c.size = new Size(width, high); c.cornerRadius = 8; c.centerAlignContent();
     const to = kg ? unit(n.w) + by * (lb ? 5 : 2.5) : n.r + by * (n.e.timed ? 5 : 1);
     if (to < (kg ? 0 : 1)) return;
-    c.backgroundColor = new Color("#FFFFFF", Math.abs(by) > 1 ? 0.1 : 0.2);
+    c.backgroundColor = new Color("#FFFFFF", Math.abs(by) > 1 ? 0.08 : 0.15);
     text(c, String(to), Font.semiboldSystemFont(size), Math.abs(by) > 1 ? dim : white);
     act(c, to + (kg ? " " + log.cfg.unit : n.e.timed ? " seconds" : " reps"), ["set", kg ? "kg" : "reps", to, n.name].join("|"));
   };
   const panel = (to, wide) => {
     const box = to.addStack(); box.layoutVertically(); box.spacing = 4;
     const cell = (row, width, color) => { const c = row.addStack(); c.size = new Size(width, 33); c.cornerRadius = 10; c.centerAlignContent(); if (color) c.backgroundColor = color; return c; };
-    const faint = new Color("#FFFFFF", 0.2);
+    const faint = new Color("#FFFFFF", 0.15);
     const key1 = (row, sign, label, id, width, strong) => {
-      const c = cell(row, width, strong ? (lock ? new Color("#FFFFFF", 0.42) : bright) : faint);
+      const c = cell(row, width, strong ? (lock ? new Color("#FFFFFF", 0.32) : bright) : faint);
       text(c, sign, Font.boldSystemFont(18), strong && !lock ? new Color("#0D1833") : white); act(c, label, id);
     };
     const lines = (c, a, b) => {
@@ -255,7 +256,7 @@ function widget(log, family) {
       const c = row.addStack(); c.size = new Size(w0, 33); c.cornerRadius = 9; c.centerAlignContent();
       if (!label) return;
       c.setPadding(0, 2, 0, 2);
-      c.backgroundColor = new Color("#FFFFFF", id === "pick|" + n.name || first.includes(label) ? 0.4 : 0.2);
+      c.backgroundColor = new Color("#FFFFFF", id === "pick|" + n.name || first.includes(label) ? 0.32 : 0.15);
       const t = text(c, label, Font.semiboldSystemFont(size), white); t.lineLimit = open && w0 > side ? 2 : 1; t.centerAlignText();
       act(c, spoken, id);
     };
@@ -275,7 +276,7 @@ function widget(log, family) {
     for (const kg of [true, false]) {
       const row = box.addStack(); row.spacing = 2;
       turn(row, kg, -2, side, 26, 11); turn(row, kg, -1, side, 26, 12);
-      const c = row.addStack(); c.size = new Size(mid, 26); c.cornerRadius = 8; c.centerAlignContent(); c.backgroundColor = lock ? new Color("#FFFFFF", 0.42) : bright;
+      const c = row.addStack(); c.size = new Size(mid, 26); c.cornerRadius = 8; c.centerAlignContent(); c.backgroundColor = lock ? new Color("#FFFFFF", 0.32) : bright;
       text(c, kg ? unit(n.w) + " " + log.cfg.unit : n.r + (n.e.timed ? " sec" : " reps"), Font.boldSystemFont(13), lock ? white : new Color("#0D1833"));
       turn(row, kg, 1, side, 26, 12); turn(row, kg, 2, side, 26, 11);
     }
