@@ -1,7 +1,7 @@
 // Gym Reps: free iPhone lock screen widget and tracker, for the Scriptable app.
 // Your log stays on this phone in Scriptable's folder, with a copy in your iCloud Drive if you use it.
 const APP = "https://samk0htq.github.io/gymapp/";
-const VERSION = 15; // raise this with every change, or phones are not offered the update
+const VERSION = 16; // raise this with every change, or phones are not offered the update
 
 const TYPES = { push: "Chest and shoulders", pull: "Back and arms", legs: "Legs", abs: "Abs", full: "Full body", rest: "Rest day" };
 // the same lists as the tracker; the first five are a new user's plan for the day
@@ -32,11 +32,13 @@ const key = n => n.trim().toLowerCase();
 const good = e => e.sets.filter(s => s.r > 0);
 const empty = () => ({ v: 1, cfg: { split: ["push", "pull", "legs", "abs", "push", "pull", "rest"], unit: "kg" }, days: {} });
 
+// Scriptable gives null, not an error, for a file it cannot read
+const read = f => (fm.fileExists(f) ? fm.readString(f) : null);
 async function load() {
-  if (fm.fileExists(DATA)) return JSON.parse(fm.readString(DATA));
+  if (fm.fileExists(DATA)) { const log = JSON.parse(read(DATA)); if (!log || !log.days) throw new Error("your log could not be read. Nothing was changed, so try again."); return log; }
   if (config.runsInApp) try { // after a reinstall, bring the iCloud copy back
     const c = FileManager.iCloud(), f = c.joinPath(c.documentsDirectory(), "gym-data.json");
-    if (c.fileExists(f)) { await c.downloadFileFromiCloud(f); const text = c.readString(f); JSON.parse(text); fm.writeString(DATA, text); return JSON.parse(text); }
+    if (c.fileExists(f)) { await c.downloadFileFromiCloud(f); const text = c.readString(f); save(text); return JSON.parse(text); }
   } catch (e) { console.log("No iCloud copy: " + e); }
   return empty();
 }
@@ -46,7 +48,7 @@ function save(text) {
   fm.writeString(DATA, text);
 }
 function copyToCloud() {
-  try { const c = FileManager.iCloud(); c.writeString(c.joinPath(c.documentsDirectory(), "gym-data.json"), fm.readString(DATA)); } catch (e) { console.log("No iCloud copy: " + e); }
+  try { const c = FileManager.iCloud(), text = read(DATA); if (text) c.writeString(c.joinPath(c.documentsDirectory(), "gym-data.json"), text); } catch (e) { console.log("No iCloud copy: " + e); }
 }
 const last = (log, name, day) => {
   for (const s of Object.keys(log.days).sort().reverse()) if (s < day) {
@@ -57,7 +59,7 @@ const last = (log, name, day) => {
 };
 // what the widget buttons have changed but not recorded yet: { day, name, i, w, r, kg, last }
 function draft() {
-  try { const d = JSON.parse(fm.readString(DRAFT)); if (d.day === iso(new Date())) return d; } catch (e) { /* none yet */ }
+  try { const d = JSON.parse(read(DRAFT)); if (d && d.day === iso(new Date())) return d; } catch (e) { /* none yet */ }
   return { day: iso(new Date()) };
 }
 const keep = d => fm.writeString(DRAFT, JSON.stringify(d));
@@ -134,7 +136,7 @@ const WAYS = [
   { file: true, full: true },     // load it from a file
 ];
 async function openTracker() {
-  let html = fm.fileExists(PAGE) ? fm.readString(PAGE) : "";
+  let html = read(PAGE) || "";
   const saved = right(html), fresh = h => h.includes("'touched'"); // an older page still works, but cannot say that it was used
   const update = findUpdate().catch(e => { console.log("No update: " + e); return null; });
   try {
@@ -142,7 +144,7 @@ async function openTracker() {
   } catch (e) { if (!saved) { await say("Could not download the tracker", "Here is the simple version instead. (" + e.message + ")"); html = ""; } }
 
   let view = {};
-  try { view = JSON.parse(fm.readString(VIEW)); } catch (e) { /* first time */ }
+  try { view = JSON.parse(read(VIEW)) || {}; } catch (e) { /* first time */ }
   let at = view.way || 0, sure = !!view.sure;
   while (html && at < WAYS.length) {
     let problem = "", used = false;
@@ -474,7 +476,7 @@ try {
   console.error(e);
   const why = "Gym Reps error: " + (e && e.message ? e.message : e);
   if (inWidget) { const w = new ListWidget(), t = w.addText(why); t.font = Font.systemFont(11); t.minimumScaleFactor = 0.5; Script.setWidget(w); }
-  else if (config.runsInApp) { const a = new Alert(); a.title = "Gym Reps stopped"; a.message = why; a.addCancelAction("OK"); await a.present(); }
+  else if (config.runsInApp) { const a = new Alert(); a.title = "Gym Reps stopped"; a.message = why; a.addCancelAction("OK"); await a.present(); const code = await findUpdate().catch(() => null); if (code) await offerUpdate(code); }
   else Script.setShortcutOutput(why);
 }
 Script.complete();
