@@ -1,7 +1,7 @@
 // Gym Reps: free iPhone lock screen widget and tracker, for the Scriptable app.
 // Your log stays on this phone in Scriptable's folder, with a copy in your iCloud Drive if you use it.
 const APP = "https://samk0htq.github.io/gymapp/";
-const VERSION = 16; // raise this with every change, or phones are not offered the update
+const VERSION = 17; // raise this with every change, or phones are not offered the update
 
 const TYPES = { push: "Chest and shoulders", pull: "Back and arms", legs: "Legs", abs: "Abs", full: "Full body", rest: "Rest day" };
 // the same lists as the tracker; the first five are a new user's plan for the day
@@ -94,7 +94,7 @@ const amount = (log, n) => {
 // Everything the page needs is in the page itself: nothing here waits for the internet once it is saved on the phone.
 const right = html => html.includes('id="dial"') && html.includes("host.next");
 async function download() {
-  const r = new Request(APP); r.timeoutInterval = 12;
+  const r = new Request(APP + "?now=" + Date.now()); r.timeoutInterval = 12;
   const html = await r.loadString();
   if (r.response.statusCode !== 200 || !right(html)) throw new Error("the page did not download properly");
   fm.writeString(PAGE, html);

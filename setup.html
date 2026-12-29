@@ -17,7 +17,7 @@ button{font:600 18px Barlow,system-ui,sans-serif;min-height:52px;padding:0 22px;
 <p>This uses Scriptable, a free app. It has a dial to change reps and weight, and buttons to record the set and switch exercise, right on your lock screen. The whole tracker opens inside Scriptable too. You need iOS 17 or later and the newest Scriptable.</p>
 <ol>
 <li>Install <a href="https://apps.apple.com/app/id1405459188">Scriptable from the App Store</a>.</li>
-<li>Copy the widget's code.<button id="c">Copy the code</button></li>
+<li>Copy the widget's code.<button id="c" disabled>Getting the newest code…</button></li>
 <li>Open Scriptable, tap +, and paste. Tap the name at the top and call it <b>Gym Reps</b>.</li>
 <li>Tap the play button once while you are online. The tracker opens. Record a set, or tap Close.</li>
 <li>Hold down on your lock screen, tap Customize, then Lock Screen. Tap the row under the clock and add the wide Scriptable widget.</li>
@@ -48,9 +48,14 @@ button{font:600 18px Barlow,system-ui,sans-serif;min-height:52px;padding:0 22px;
 <div class="box"><b>Your data</b><p>Your log is kept on your phone and is not sent to this site or to GitHub. In the tracker, scroll to Backup to save a copy or move it to another phone.</p></div>
 </main>
 <script>
-const b=document.getElementById('c');let code=fetch('GymReps.js').then(r=>{if(!r.ok)throw 0;return r.text()});code.catch(()=>{});
-b.onclick=async()=>{try{
- // Safari needs the clipboard call to start inside the tap, so it is given a promise
- if(window.ClipboardItem)await navigator.clipboard.write([new ClipboardItem({'text/plain':code.then(t=>new Blob([t],{type:'text/plain'}))})]);else await navigator.clipboard.writeText(await code);
- b.textContent='Copied. Now paste it in Scriptable'}catch{location.href='GymReps.js'}};
+const b=document.getElementById('c'),ver=t=>+(/^const VERSION = (\d+);/m.exec(t)||[])[1]||0;let code='';
+// The newest of two sources, never a saved copy: this site can lag behind for a few minutes, or be answered from this phone
+const get=u=>fetch(u+'?now='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').catch(()=>'');
+async function newest(){b.textContent='Getting the newest code…';b.disabled=true;
+ const late=new Promise(ok=>setTimeout(ok,8000,'')),all=await Promise.all(['GymReps.js','https://raw.githubusercontent.com/samk0htq/gymapp/main/GymReps.js'].map(u=>Promise.race([get(u),late])));
+ code=all.filter(t=>ver(t)&&t.trimEnd().endsWith('Script.complete();')).sort((x,y)=>ver(y)-ver(x))[0]||'';b.disabled=false;b.textContent=code?'Copy the code, version '+ver(code):'Could not get the code. Tap to try again'}
+newest();
+b.onclick=async()=>{if(!code)return newest();try{await navigator.clipboard.writeText(code);b.textContent='Copied version '+ver(code)+'. Now paste it in Scriptable'}catch{location.href='https://github.com/samk0htq/gymapp/blob/main/GymReps.js'}};
+// coming back later: look again
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)newest()});
 </script></body></html>
