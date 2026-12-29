@@ -1,7 +1,7 @@
 // Gym Reps: free iPhone lock screen widget and tracker, for the Scriptable app.
 // Your log stays on this phone in Scriptable's folder, with a copy in your iCloud Drive if you use it.
 const APP = "https://samk0htq.github.io/gymapp/";
-const VERSION = 17; // raise this with every change, or phones are not offered the update
+const VERSION = 18; // raise this with every change, or phones are not offered the update
 
 const TYPES = { push: "Chest and shoulders", pull: "Back and arms", legs: "Legs", abs: "Abs", full: "Full body", rest: "Rest day" };
 // the same lists as the tracker; the first five are a new user's plan for the day
@@ -20,6 +20,28 @@ const GROUPS = {
   Arms: ["Bicep curl", "Hammer curl", "Tricep pushdown", "Tricep extension"],
   Legs: LIB.legs, Abs: LIB.abs,
 };
+// Exercises you added: the group you chose in the tracker, or else a guess from the name. index.html has the same list.
+const WORDS = [
+  ["Abs", /\babs?\b|crunch|plank|sit.?up|(leg|knee) raise|russian twist|roll.?out|wood.?chop/],
+  ["Legs", /squat|lunge|\blegs?\b|calf|calves|hamstring|quad|glute|\bhip\b|romanian|\brdl\b|step.?up/],
+  ["Arms", /tricep|bicep|curl|skull|push.?down|press.?down|kick.?back|forearm|wrist|close.?grip bench/],
+  ["Shoulders", /shoulder|(lateral|front|side) raise|delt|face.?pull|shrug|overhead press|\bohp\b|military|arnold|upright row/],
+  ["Back", /\brows?\b|pull.?(down|up|over)|chin.?up|\blats?\b|deadlift|\bback\b|rack pull/],
+  ["Chest", /bench|chest|fly|\bpecs?\b|push.?up|incline|decline|\bdips?\b|press/],
+];
+const groupOf = (log, name) => {
+  const k = key(name), set = (log.cfg.group || {})[k], word = WORDS.find(w => w[1].test(k));
+  return Object.keys(GROUPS).find(g => GROUPS[g].some(x => key(x) === k)) || set || (word ? word[0] : "Other");
+};
+// every group with the exercises in it, the ones you have done first. Own exercises without a group are under Other.
+function groupsOf(log, n) {
+  const did = new Set(Object.values(log.days).flatMap(d => d.entries.filter(e => good(e).length).map(e => key(e.name)))), out = {};
+  for (const g of [...Object.keys(GROUPS), "Other"]) {
+    const list = [...(GROUPS[g] || []).filter(x => !n.hide.includes(key(x))), ...n.all.filter(x => groupOf(log, x) === g && !(GROUPS[g] || []).some(y => key(y) === key(x)))];
+    out[g] = [...list.filter(x => did.has(key(x))), ...list.filter(x => !did.has(key(x)))];
+  }
+  return out;
+}
 const TODAY = { push: ["Chest", "Shoulders"], pull: ["Back", "Arms"], legs: ["Legs"], abs: ["Abs"] };
 const TIMED = ["Plank", "Side plank"];
 const LB = 0.45359237;
@@ -226,10 +248,10 @@ async function simple() {
     record(book);
   };
   const choose = async () => {
-    const n = next(await load()), pick = async (title, list) => { const a = new Alert(); a.title = title; list.forEach(x => a.addAction(x)); a.addCancelAction("Cancel"); return list[await a.presentSheet()]; };
-    const known = Object.values(GROUPS).flat().map(key), own = n.all.filter(x => !known.includes(key(x)));
-    const g = await pick("Muscle group", [...Object.keys(GROUPS), ...(own.length ? ["My own"] : [])]); if (!g) return;
-    const x = await pick(g, g === "My own" ? own : GROUPS[g].filter(e => !n.hide.includes(key(e)))); if (x) await enter(x);
+    const book = await load(), n = next(book), pick = async (title, list) => { const a = new Alert(); a.title = title; list.forEach(x => a.addAction(x)); a.addCancelAction("Cancel"); return list[await a.presentSheet()]; };
+    const groups = groupsOf(book, n);
+    const g = await pick("Muscle group", Object.keys(groups).filter(x => groups[x].length)); if (!g) return;
+    const x = await pick(g, groups[g]); if (x) await enter(x);
   };
   const draw = async () => {
     const book = await load(), n = next(book, { day: iso(new Date()) }), own = book.days[n.day];
@@ -387,8 +409,7 @@ function widget(log, family) {
     key1(low, "✓", "Record set", "record", tick, true);
   };
   const picker = (to, wide, split) => {
-    const known = Object.values(GROUPS).flat().map(key), own = n.all.filter(x => !known.includes(key(x))), first = TODAY[n.type] || [];
-    const shown = g => GROUPS[g].filter(x => !n.hide.includes(key(x)));
+    const inside = groupsOf(log, n), own = inside.Other, first = TODAY[n.type] || [], shown = g => inside[g];
     // on the exercise widget the name opens today's other exercises, and "All…" leads on to the muscle groups
     const rest = n.today.filter(x => key(x) !== key(n.name || "")), now = split && d.menu === "" && rest.length > 0;
     const open = now ? [...rest.slice(0, 3), "All…", ...rest.slice(3)] : d.menu === "Mine" ? own : GROUPS[d.menu] && shown(d.menu), groups = split && rest.length ? "group|All" : "menu", per = open ? 4 : 6, cols = open ? 2 : 3;
@@ -408,7 +429,7 @@ function widget(log, family) {
       for (let x = 0; x < cols; x++) { const it = items[from + y * cols + x]; add(row, it, it === "All…" ? "group|All" : (open ? "pick|" : "group|") + it, width, it === "All…" ? "All exercises" : it, 11); }
       if (!y) add(row, open && !now ? "‹" : "×", open && !now ? groups : "close", side, open && !now ? "Back to groups" : "Close", 15);
       else if (open) add(row, pages > 1 ? "›" : "", "page", side, "More exercises", 15);
-      else add(row, own.length ? "+" : "", "group|Mine", side, "My own exercises", 15);
+      else add(row, own.length ? "+" : "", "group|Mine", side, "Other exercises", 15);
     }
   };
   // the optional second widget, with "dial" as its Parameter: a wider dial for weight and one for reps
