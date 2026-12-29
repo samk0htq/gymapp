@@ -87,30 +87,34 @@ const amount = (log, n) => {
 };
 
 // ---- opening the tracker ----
-async function page() {
-  const right = html => html.includes('id="dial"') && html.includes("host.load");
-  const get = async () => {
-    const r = new Request(APP); r.timeoutInterval = 12;
-    const html = await r.loadString();
-    if (r.response.statusCode !== 200 || !right(html)) throw new Error("The tracker page did not load");
-    fm.writeString(PAGE, html); return html;
-  };
-  const saved = fm.fileExists(PAGE) ? fm.readString(PAGE) : "";
-  if (!right(saved)) return get();
-  get().catch(e => console.log(e)); // the newest version is used next time
-  return saved;
+// Everything the page needs is in the page itself: nothing here waits for the internet once it is saved on the phone.
+const right = html => html.includes('id="dial"') && html.includes("host.next");
+async function download() {
+  const r = new Request(APP); r.timeoutInterval = 12;
+  const html = await r.loadString();
+  if (r.response.statusCode !== 200 || !right(html)) throw new Error("the page did not download properly");
+  fm.writeString(PAGE, html);
+  return html;
 }
 const wait = ms => new Promise(ok => Timer.schedule(ms, false, ok));
+async function say(title, message) { const a = new Alert(); a.title = title; a.message = message + "\n\nYour saved sets are safe."; a.addCancelAction("OK"); await a.present(); }
+
 async function openTracker(log) {
-  let html;
-  try { html = await page(); } catch (e) {
-    const a = new Alert(); a.title = "Could not load the tracker"; a.message = "Check your internet connection, then try again. It is only needed the first time."; a.addCancelAction("OK"); await a.present(); return;
-  }
+  let html = fm.fileExists(PAGE) ? fm.readString(PAGE) : "";
+  const saved = right(html);
+  try { if (!saved) html = await download(); } catch (e) { return say("Could not download the tracker", "Check your internet connection, then press play again. (" + e.message + ")"); }
+  if (saved) download().catch(e => console.log("No update: " + e)); // the newest version is used next time
+
   const safe = o => JSON.stringify(o).replace(/</g, "\\u003c");
-  const inject = "<script>window.GYM={quick:true,sync:true,data:" + safe(log) + "}</" + "script>";
+  // an error inside the page is written on the page, so it can never be just a dark screen
+  const inject = "<script>window.GYM={quick:true,sync:true,data:" + safe(log) + "};window.onerror=function(m,f,l){var d=document.createElement('p');d.style.cssText='position:fixed;z-index:99;top:60px;left:16px;right:16px;margin:0;padding:14px;border-radius:10px;background:#ffd23f;color:#0d1833;font:16px -apple-system';d.textContent='Tracker error: '+m+' (line '+l+'). Your saved sets are safe.';document.body.appendChild(d)}</" + "script>";
+  // web fonts and icons would make it wait for the network
+  html = html.replace(/<link [^>]*>/g, "").replace(/@font-face\s*\{[^}]*\}/g, "");
   const at = html.indexOf("<body>") + 6, wv = new WebView();
-  await Promise.race([wv.loadHTML(html.slice(0, at) + inject + html.slice(at), APP), wait(6000)]);
-  const closed = wv.present(true);
+  await wv.loadHTML(html.slice(0, at) + inject + html.slice(at), APP);
+  const state = await wv.evaluateJavaScript("window.GYM && typeof window.GYM.next === 'function' ? 'ready' : 'not ready: ' + document.readyState");
+  if (state !== "ready") { fm.remove(PAGE); return say("The tracker did not start", "Press play again to download a fresh copy. (" + state + ")"); }
+
   // The page hands over the log after every change. Only one call can wait at a time.
   // It asks for a sync when it comes back into view, as the widget may have recorded sets meanwhile.
   const listen = async () => {
@@ -121,7 +125,7 @@ async function openTracker(log) {
     }
   };
   listen().catch(e => console.log(e));
-  await closed;
+  await wv.present(true);
   await wait(400); // let a last change arrive
   if (fm.fileExists(DATA)) copyToCloud();
 }
