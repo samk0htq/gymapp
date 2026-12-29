@@ -1,7 +1,7 @@
 // Gym Reps: free iPhone lock screen widget and tracker, for the Scriptable app.
 // Your log stays on this phone in Scriptable's folder, with a copy in your iCloud Drive if you use it.
 const APP = "https://samk0htq.github.io/gymapp/";
-const VERSION = 18; // raise this with every change, or phones are not offered the update
+const VERSION = 19; // raise this with every change, or phones are not offered the update
 
 const TYPES = { push: "Chest and shoulders", pull: "Back and arms", legs: "Legs", abs: "Abs", full: "Full body", rest: "Rest day" };
 // the same lists as the tracker; the first five are a new user's plan for the day
@@ -322,6 +322,23 @@ function press(log, id) {
   keep(to);
 }
 
+// ---- the cover on the lock screen widgets ----
+// Closed, they cannot record or change anything. Opening takes two different taps, and they close 30 minutes after the last tap.
+const COVER = fm.joinPath(dir, "gym-cover.json"), OPEN_FOR = 30 * 60e3, SURE_FOR = 20e3;
+function cover() {
+  let s = null; try { s = JSON.parse(read(COVER)); } catch (e) { /* closed */ }
+  const since = t => (t && t <= Date.now() ? Date.now() - t : Infinity);
+  return { open: !!s && since(s.open) < OPEN_FOR, asked: !!s && since(s.asked) < SURE_FOR, until: s && s.open ? s.open + OPEN_FOR : 0 };
+}
+// Says whether a tap may go through. iPhone only redraws the widget that is tapped, so the other one can still show buttons after closing.
+function allowed(id) {
+  const s = cover(), set = o => { fm.writeString(COVER, JSON.stringify(o)); return false; };
+  if (id === "lock") return set({});
+  if (s.open) { set({ open: Date.now() }); return !["cover", "unlock", "stay"].includes(id); }
+  if (id === "unlock" && s.asked) return set({ open: Date.now() });
+  return set(id === "cover" || id === "unlock" ? { asked: Date.now() } : {});
+}
+
 // ---- widgets ----
 // Taps outside the buttons follow the widget's own "When Interacting" setting, which should be Run Script.
 function widget(log, family) {
@@ -349,6 +366,23 @@ function widget(log, family) {
     c.backgroundColor = new Color("#FFFFFF", Math.abs(by) > 1 ? 0.08 : 0.15);
     text(c, String(to), Font.semiboldSystemFont(size), Math.abs(by) > 1 ? dim : white);
     act(c, to + (kg ? " " + log.cfg.unit : n.e.timed ? " seconds" : " reps"), ["set", kg ? "kg" : "reps", to, n.name].join("|"));
+  };
+  const symbol = (to, name, size) => { try { const i = to.addImage(SFSymbol.named(name).image); i.imageSize = new Size(size, size); i.tintColor = Color.white(); } catch (e) { console.log("No symbol: " + e); } };
+  const closer = (row, high) => { const c = row.addStack(); c.size = new Size(22, high); c.cornerRadius = 9; c.centerAlignContent(); c.backgroundColor = new Color("#FFFFFF", 0.1); symbol(c, "lock.fill", 12); act(c, "Close the widget", "lock"); };
+  const closed = (to, wide) => {
+    const box = to.addStack(), part = (width, label, id, strong) => {
+      const c = box.addStack(); c.size = new Size(width, 70); c.cornerRadius = 12; c.centerAlignContent(); c.backgroundColor = new Color("#FFFFFF", strong ? 0.32 : 0.1); act(c, label, id);
+      return c;
+    };
+    box.spacing = 4;
+    if (cover().asked) { // the second tap has to be on the right, so a stray double tap elsewhere keeps it closed
+      text(part(62, "Keep closed", "stay"), "Cancel", Font.systemFont(12), dim);
+      const c = part(wide - 66, "Open the widget", "unlock", true); symbol(c, "lock.open.fill", 15); c.addSpacer(5); text(c, "Open", Font.boldSystemFont(16), white);
+      return;
+    }
+    const c = part(wide, "Gym widget, closed", "cover"); symbol(c, "lock.fill", 15); c.addSpacer(7);
+    const v = c.addStack(); v.layoutVertically(); text(v, "Gym", Font.semiboldSystemFont(14), white);
+    text(v, n.sets ? n.sets + (n.sets === 1 ? " set today" : " sets today") : "Tap to open", Font.systemFont(11), dim);
   };
   // under the name: what was really recorded, never the numbers to come, as those may have been changed on the other widget
   const past = n.name ? last(log, n.name, n.day) : null, before = past && good(past).pop();
@@ -382,22 +416,25 @@ function widget(log, family) {
       if (n.name && all > 2) near.push([n.all[(at + all - 1) % all], "back", "Previous: "]);
       if (all > 1 || (all && !n.name)) near.push([n.all[(at + 1) % all], "next", "Next: "]);
       for (const [label, id, spoken] of near) {
-        const c = cell(low, Math.floor((wide - 3 * (near.length - 1)) / near.length), new Color("#FFFFFF", 0.1)); c.setPadding(0, 3, 0, 3);
+        const c = cell(low, Math.floor((wide - 25 - 3 * (near.length - 1)) / near.length), new Color("#FFFFFF", 0.1)); c.setPadding(0, 3, 0, 3);
         const back = id === "back", arrow = () => text(c, back ? "‹" : "›", Font.boldSystemFont(15), white);
         if (back) { arrow(); c.addSpacer(2); }
         const x = text(c, label, Font.systemFont(11), white); x.lineLimit = 2; x.centerAlignText();
         if (!back) { c.addSpacer(2); arrow(); }
         act(c, spoken + label, id);
       }
+      closer(low, 33);
       return;
     }
-    const side = Math.round(wide * 0.18), tick = Math.round(wide * 0.21);
+    const side = lock ? 24 : Math.round(wide * 0.18), tick = Math.round(wide * 0.21), shut = lock ? 25 : 0;
     const top = box.addStack(); top.spacing = 3;
     key1(top, "‹", "Previous exercise", "back", side);
-    const title = cell(top, wide - side * 2 - 6, new Color("#FFFFFF", 0.1));
+    const title = cell(top, wide - side * 2 - 6 - shut, new Color("#FFFFFF", 0.1));
     act(title, "Choose exercise", "menu");
-    lines(title, [head, Font.semiboldSystemFont(13), white], [n.name ? sofar : "Choose ▾", Font.systemFont(11), dim]);
+    if (lock && n.name && !sofar && head.length > 10) { const t = text(title, head, Font.semiboldSystemFont(12), white); t.lineLimit = 2; t.centerAlignText(); }
+    else lines(title, [head, Font.semiboldSystemFont(13), white], [n.name ? sofar : "Choose ▾", Font.systemFont(11), dim]);
     key1(top, "›", "Next exercise", "next", side);
+    if (lock) closer(top, 33);
     if (!n.name) return;
     const u = log.cfg.unit, kg = unit(n.w), on = Font.boldSystemFont(13), off = Font.systemFont(11);
     const low = box.addStack(); low.spacing = 3;
@@ -440,7 +477,10 @@ function widget(log, family) {
       const t = text(c, "Choose an exercise on the left, then tap here", Font.semiboldSystemFont(12), white); t.lineLimit = 3; t.centerAlignText();
       return act(c, "Show the chosen exercise", "refresh");
     }
-    const name = box.addStack(); name.size = new Size(wide, 12); name.addSpacer(); text(name, head, Font.semiboldSystemFont(10), white); name.addSpacer();
+    const name = box.addStack(); name.size = new Size(wide, 12); name.centerAlignContent();
+    if (lock) name.addSpacer(34);
+    name.addSpacer(); text(name, head, Font.semiboldSystemFont(10), white); name.addSpacer();
+    if (lock) { const c = name.addStack(); c.size = new Size(34, 12); c.cornerRadius = 6; c.centerAlignContent(); c.backgroundColor = new Color("#FFFFFF", 0.1); symbol(c, "lock.fill", 8); act(c, "Close the widget", "lock"); }
     const side = Math.floor(wide * 0.165), mid = wide - side * 4 - 8;
     for (const kg of [true, false]) {
       const row = box.addStack(); row.spacing = 2;
@@ -460,7 +500,13 @@ function widget(log, family) {
     else split = fm.fileExists(flag) && Date.now() - fm.readString(flag) < 3 * 864e5;
   }
   const view = second ? dials : d.menu !== undefined && Date.now() - d.at < 120e3 ? picker : panel;
-  if (lock) { w.setPadding(0, 0, 0, 0); view(w, 156, split); return w; }
+  if (lock) {
+    const s = cover();
+    w.setPadding(0, 0, 0, 0);
+    if (!s.open) { closed(w, 156); return w; }
+    w.refreshAfterDate = new Date(Math.min(Date.now() + 15 * 60e3, s.until + 1000));
+  }
+  if (lock) { view(w, 156, split); return w; }
 
   w.backgroundColor = new Color("#1242A8");
   if (family === "small") w.setPadding(14, 12, 12, 12);
@@ -489,7 +535,7 @@ const inWidget = config.runsInWidget || config.runsInAccessoryWidget;
 try {
   const book = await load(), ask = args.shortcutParameter || (args.plainTexts || [])[0];
   // a tap runs the script with the button's id, then the widget is drawn again
-  if (inWidget && args.widgetAction && args.widgetAction.id) press(book, args.widgetAction.id);
+  if (inWidget && args.widgetAction && args.widgetAction.id && (!(config.widgetFamily || "").startsWith("accessory") || allowed(args.widgetAction.id))) press(book, args.widgetAction.id);
   if (inWidget) Script.setWidget(widget(book, config.widgetFamily));
   else if (String(ask || "").trim().toLowerCase() === "record") Script.setShortcutOutput(fromShortcut(book));
   else await openTracker();
