@@ -142,9 +142,18 @@ function grid(log) {
   return c.getImage();
 }
 
-const log = await load();
-const ask = args.shortcutParameter || (args.plainTexts || [])[0];
-if (config.runsInWidget || config.runsInAccessoryWidget) Script.setWidget(widget(log, config.widgetFamily));
-else if (String(ask || "").trim().toLowerCase() === "record") Script.setShortcutOutput(record(log));
-else await openTracker(log);
+// Scriptable has its own log(), so nothing here is called that at the top level.
+const inWidget = config.runsInWidget || config.runsInAccessoryWidget;
+try {
+  const book = await load(), ask = args.shortcutParameter || (args.plainTexts || [])[0];
+  if (inWidget) Script.setWidget(widget(book, config.widgetFamily));
+  else if (String(ask || "").trim().toLowerCase() === "record") Script.setShortcutOutput(record(book));
+  else await openTracker(book);
+} catch (e) { // say what went wrong, instead of a blank widget
+  console.error(e);
+  const why = "Gym Reps error: " + (e && e.message ? e.message : e);
+  if (inWidget) { const w = new ListWidget(), t = w.addText(why); t.font = Font.systemFont(11); t.minimumScaleFactor = 0.5; Script.setWidget(w); }
+  else if (config.runsInApp) { const a = new Alert(); a.title = "Gym Reps stopped"; a.message = why; a.addCancelAction("OK"); await a.present(); }
+  else Script.setShortcutOutput(why);
+}
 Script.complete();
