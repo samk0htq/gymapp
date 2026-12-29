@@ -1,6 +1,6 @@
 # Gym progress
 
-A free gym log for iPhone. See your year of reps as a grid, record a set in one tap, and get a lock screen widget that shows your next set.
+A free gym log for iPhone. See your year of reps as a grid, record a set in one tap, and record from a lock screen widget with buttons.
 
 - **Use it:** https://samk0htq.github.io/gymapp/
 - **Set it up on an iPhone:** https://samk0htq.github.io/gymapp/setup.html

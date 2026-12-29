@@ -276,11 +276,11 @@ function read(o){if(!o||typeof o!=='object'||!o.days||typeof o.days!=='object')r
  days=m;const c=o.cfg;if(c){if(Array.isArray(c.split)&&c.split.length===7&&c.split.every(t=>TY[t]))cfg.split=[...c.split];cfg.unit=c.unit==='lb'?'lb':'kg'}return true}
 let told=null,unsent=false;
 function save(){try{if(host){unsent=true;push()}else localStorage.setItem(KEY,dump());stat('Saved on this phone')}catch{stat('This could not be saved. Your storage may be full or blocked.')}}
-function push(){if(told&&unsent){const f=told;told=null;unsent=false;f(dump())}}
-if(host){host.next=f=>{told=f;push()}}
+let stale=false;function push(){if(!told||!(unsent||stale))return;const f=told;told=null;if(unsent){unsent=false;f(dump())}else{stale=false;f('sync')}}
+if(host){host.next=f=>{told=f;push()};host.load=o=>{if(read(o)){draw();drawLog();drawSplit();if(quick&&$('dial').open)showQuick(qn)}}}
 function edit(fn){const o=days.get(sel),d=o?structuredClone(o):{date:sel,type:typeOf(sel),entries:[]};d.type=TY[d.type]?d.type:typeOf(sel);fn(d);days.set(sel,d);save()}
 const saveCfg=save;
-addEventListener('visibilitychange',()=>{if(!document.hidden&&seen!==today()){if(sel===seen)sel=today();seen=today();draw()}});
+addEventListener('visibilitychange',()=>{if(!document.hidden&&host?.sync){stale=true;push()}if(!document.hidden&&seen!==today()){if(sel===seen)sel=today();seen=today();draw()}});
 addEventListener('storage',e=>{if(e.key===KEY&&e.newValue&&!host)try{read(JSON.parse(e.newValue));draw()}catch{}});
 $('bk').onclick=async()=>{const n='gym-backup-'+today()+'.json',f=new File([dump()],n,{type:'application/json'});
  if(navigator.canShare?.({files:[f]}))try{return await navigator.share({files:[f]})}catch(e){if(e.name==='AbortError')return}

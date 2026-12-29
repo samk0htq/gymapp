@@ -1,5 +1,5 @@
 // Newest version when online, the saved copy when not.
-const CACHE = 'gym-2';
+const CACHE = 'gym-3';
 const FILES = ['./', 'setup.html', 'GymReps.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png',
   ...[400, 500, 600].map(w => `fonts/barlow-latin-${w}-normal.woff2`), ...[600, 700].map(w => `fonts/barlow-semi-condensed-latin-${w}-normal.woff2`)];
 addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => skipWaiting())));
