@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Gym progress: set it up on your iPhone</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="icon" href="icon-192.png">
+<style>
+@font-face{font-family:Barlow;font-weight:400;src:url(fonts/barlow-latin-400-normal.woff2)}@font-face{font-family:Barlow;font-weight:600;src:url(fonts/barlow-latin-600-normal.woff2)}@font-face{font-family:"Barlow Semi Condensed";font-weight:700;src:url(fonts/barlow-semi-condensed-latin-700-normal.woff2)}
+:root{color-scheme:light dark;--ink:light-dark(#0d1833,#eef2ff);--mute:light-dark(#53607f,#a3b0d1);--soft:light-dark(#eef2fc,#162040)}
+*{box-sizing:border-box}body{margin:0;background:light-dark(#fff,#0c1326);color:var(--ink);font:17px/1.5 Barlow,system-ui,sans-serif}
+header{background:light-dark(#1242a8,#102f78);color:#fff;padding:calc(28px + env(safe-area-inset-top)) max(5vw,16px) 28px}header>*,main{max-width:680px;margin:auto}
+main{padding:8px max(5vw,16px) 60px;box-sizing:content-box}h1,h2{font-family:"Barlow Semi Condensed",Barlow,sans-serif;line-height:1.1;margin:0 auto}h1{font-size:36px}h2{font-size:27px;margin:36px 0 8px}
+p{margin:8px 0}header p{margin:8px auto 0}ol{padding-left:24px}li{margin:12px 0}li::marker{font-weight:600}.m{color:var(--mute)}a{color:inherit}
+button{font:600 18px Barlow,system-ui,sans-serif;min-height:52px;padding:0 22px;border:0;border-radius:10px;background:#ffd23f;color:#0d1833;cursor:pointer;display:block;margin-top:10px}
+:focus-visible{outline:3px solid #ffd23f;outline-offset:2px;box-shadow:0 0 0 2px var(--ink)}.box{background:var(--soft);border-radius:12px;padding:14px 18px}
+</style></head><body>
+<header><h1>Set it up on your iPhone</h1><p>Free, with no account. Pick one of the two ways below, because each keeps its own log.</p></header>
+<main>
+<h2>With a lock screen widget</h2>
+<p>This uses Scriptable, a free app. The widget shows your next set, and a tap opens it ready to record. The whole tracker opens inside Scriptable too.</p>
+<ol>
+<li>Install <a href="https://apps.apple.com/app/id1405459188">Scriptable from the App Store</a>.</li>
+<li>Copy the widget's code.<button id="c">Copy the code</button></li>
+<li>Open Scriptable, tap +, and paste. Tap the name at the top and call it <b>Gym Reps</b>.</li>
+<li>Tap the play button once while you are online. The tracker opens. Record a set, or tap Close.</li>
+<li>Hold down on your lock screen, tap Customize, then Lock Screen. Tap the row under the clock and add the wide Scriptable widget.</li>
+<li>Tap the widget you just added and set Script to <b>Gym Reps</b>. The Home Screen has bigger versions, set up the same way.</li>
+</ol>
+<p class="m">iPhone decides when a widget refreshes, so it can take a few minutes to show the set you just recorded. The set itself is saved straight away.</p>
+<h2>Without the lock screen</h2>
+<ol><li>Open <a href="./">the tracker</a> in Safari.</li><li>Tap Share, then Add to Home Screen.</li><li>Always log from the new icon, not from Safari. They keep separate logs.</li></ol>
+<h2>Optional: record without opening anything</h2>
+<p>Once the widget works, a Shortcut can record your next set with the same weight and reps as last time.</p>
+<ol><li>In the Shortcuts app tap +, and add Scriptable's Run Script action.</li><li>Choose Gym Reps, type <b>record</b> as the parameter, and turn off Run In App.</li><li>Add a Show Notification action after it, so you see what was recorded.</li><li>On iOS 18 or later, customize your lock screen and swap the torch or camera button for this shortcut. Your iPhone may ask you to unlock first.</li></ol>
+<div class="box"><b>Your data</b><p>Your log is kept on your phone and is not sent to this site or to GitHub. In the tracker, scroll to Backup to save a copy or move it to another phone.</p></div>
+</main>
+<script>
+const b=document.getElementById('c');let code=fetch('GymReps.js').then(r=>{if(!r.ok)throw 0;return r.text()});code.catch(()=>{});
+b.onclick=async()=>{try{
+ // Safari needs the clipboard call to start inside the tap, so it is given a promise
+ if(window.ClipboardItem)await navigator.clipboard.write([new ClipboardItem({'text/plain':code.then(t=>new Blob([t],{type:'text/plain'}))})]);else await navigator.clipboard.writeText(await code);
+ b.textContent='Copied. Now paste it in Scriptable'}catch{location.href='GymReps.js'}};
+</script></body></html>
