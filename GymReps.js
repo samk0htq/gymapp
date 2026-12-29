@@ -1,7 +1,7 @@
 // Gym Reps: free iPhone lock screen widget and tracker, for the Scriptable app.
 // Your log stays on this phone in Scriptable's folder, with a copy in your iCloud Drive if you use it.
 const APP = "https://samk0htq.github.io/gymapp/";
-const VERSION = 12; // raise this with every change, or phones are not offered the update
+const VERSION = 13; // raise this with every change, or phones are not offered the update
 
 const TYPES = { push: "Chest and shoulders", pull: "Back and arms", legs: "Legs", abs: "Abs", full: "Full body", rest: "Rest day" };
 // the same lists as the tracker; the first five are a new user's plan for the day
@@ -330,7 +330,7 @@ function widget(log, family) {
   const past = n.name ? last(log, n.name, n.day) : null, before = past && good(past).pop();
   const done = n.name ? good(n.e) : [], said = s => amount(log, { w: s.w, r: s.r, e: n.e });
   const sofar = done.length ? (done.length > 3 ? done.length + "✓ " : "✓".repeat(done.length) + " ") + said(done[done.length - 1]) : "";
-  // two rows: ‹ exercise ›, then a dial and ✓. With a dial widget beside it, the second row has today's muscle groups instead.
+  // two rows: ‹ exercise ›, then a dial and ✓. With a dial widget beside it, it is all about the exercise: its name and ✓, then the names of the ones before and after.
   const panel = (to, wide, split) => {
     const box = to.addStack(); box.layoutVertically(); box.spacing = 4;
     const cell = (row, width, color) => { const c = row.addStack(); c.size = new Size(width, 33); c.cornerRadius = 10; c.centerAlignContent(); if (color) c.backgroundColor = color; return c; };
@@ -343,20 +343,37 @@ function widget(log, family) {
       const v = c.addStack(); v.layoutVertically();
       for (const [s, font, color] of [a, b].filter(x => x[0])) { const h = v.addStack(); h.addSpacer(); text(h, s, font, color); h.addSpacer(); }
     };
+    if (split) {
+      const save = 46, up = box.addStack(), low = box.addStack(), at = n.all.findIndex(x => key(x) === key(n.name || "")), all = n.all.length; up.spacing = low.spacing = 3;
+      const top = cell(up, n.name ? wide - save - 3 : wide, faint), under = sofar || (before ? "Last " + said(before) : "");
+      act(top, "Choose exercise", "menu");
+      if (head.length > 16 && !sofar) { // a long name gets both lines, until there is a set to show
+        top.setPadding(0, 4, 0, 4); const t = text(top, head + " ▾", Font.semiboldSystemFont(12), white); t.lineLimit = 2; t.centerAlignText();
+      } else lines(top, [head, Font.semiboldSystemFont(13), white], [(under || "Choose") + " ▾", Font.systemFont(11), dim]);
+      if (n.name) {
+        const c = cell(up, save, new Color("#FFFFFF", 0.32)); act(c, "Record set", "record");
+        lines(c, ["✓", Font.boldSystemFont(15), white], ["Log set", Font.semiboldSystemFont(10), white]);
+      }
+      const near = [];
+      if (n.name && all > 2) near.push([n.all[(at + all - 1) % all], "back", "Previous: "]);
+      if (all > 1 || (all && !n.name)) near.push([n.all[(at + 1) % all], "next", "Next: "]);
+      for (const [label, id, spoken] of near) {
+        const c = cell(low, Math.floor((wide - 3 * (near.length - 1)) / near.length), new Color("#FFFFFF", 0.1)); c.setPadding(0, 3, 0, 3);
+        const back = id === "back", arrow = () => text(c, back ? "‹" : "›", Font.boldSystemFont(15), white);
+        if (back) { arrow(); c.addSpacer(2); }
+        const x = text(c, label, Font.systemFont(11), white); x.lineLimit = 2; x.centerAlignText();
+        if (!back) { c.addSpacer(2); arrow(); }
+        act(c, spoken + label, id);
+      }
+      return;
+    }
     const side = Math.round(wide * 0.18), tick = Math.round(wide * 0.21);
     const top = box.addStack(); top.spacing = 3;
     key1(top, "‹", "Previous exercise", "back", side);
     const title = cell(top, wide - side * 2 - 6, new Color("#FFFFFF", 0.1));
     act(title, "Choose exercise", "menu");
-    lines(title, [head, Font.semiboldSystemFont(13), white], [n.name ? sofar || (split && before ? "Last " + said(before) : "") : "Choose ▾", Font.systemFont(11), dim]);
+    lines(title, [head, Font.semiboldSystemFont(13), white], [n.name ? sofar : "Choose ▾", Font.systemFont(11), dim]);
     key1(top, "›", "Next exercise", "next", side);
-    if (split) {
-      const now = (TODAY[n.type] || []).filter(g => GROUPS[g].some(x => !n.hide.includes(key(x)))).slice(0, 2), low = box.addStack(); low.spacing = 3;
-      const chips = [...now.map(g => [g, "group|" + g]), ["All", "menu"]].slice(0, 2), width = Math.floor((wide - (n.name ? tick + 3 : 0) - 3) / chips.length - (chips.length > 1 ? 1 : 0));
-      for (const [label, id] of chips) { const c = cell(low, width, faint); text(c, label, Font.semiboldSystemFont(12), white); act(c, label + " exercises", id); }
-      if (n.name) key1(low, "✓", "Record set", "record", tick, true);
-      return;
-    }
     if (!n.name) return;
     const u = log.cfg.unit, kg = unit(n.w), on = Font.boldSystemFont(13), off = Font.systemFont(11);
     const low = box.addStack(); low.spacing = 3;
@@ -367,10 +384,12 @@ function widget(log, family) {
     turn(low, n.kg, 1, side);
     key1(low, "✓", "Record set", "record", tick, true);
   };
-  const picker = (to, wide) => {
+  const picker = (to, wide, split) => {
     const known = Object.values(GROUPS).flat().map(key), own = n.all.filter(x => !known.includes(key(x))), first = TODAY[n.type] || [];
     const shown = g => GROUPS[g].filter(x => !n.hide.includes(key(x)));
-    const open = d.menu === "Mine" ? own : GROUPS[d.menu] && shown(d.menu), per = open ? 4 : 6, cols = open ? 2 : 3;
+    // on the exercise widget the name opens today's other exercises, and "All…" leads on to the muscle groups
+    const rest = n.today.filter(x => key(x) !== key(n.name || "")), now = split && d.menu === "" && rest.length > 0;
+    const open = now ? [...rest.slice(0, 3), "All…", ...rest.slice(3)] : d.menu === "Mine" ? own : GROUPS[d.menu] && shown(d.menu), groups = split && rest.length ? "group|All" : "menu", per = open ? 4 : 6, cols = open ? 2 : 3;
     const items = open || [...first, ...Object.keys(GROUPS).filter(g => !first.includes(g))].filter(g => shown(g).length);
     const pages = Math.max(1, Math.ceil(items.length / per)), from = (d.page || 0) % pages * per, side = 22, width = Math.floor((wide - side - cols * 3) / cols);
     const box = to.addStack(); box.layoutVertically(); box.spacing = 4;
@@ -384,8 +403,8 @@ function widget(log, family) {
     };
     for (let y = 0; y < 2; y++) {
       const row = box.addStack(); row.spacing = 3;
-      for (let x = 0; x < cols; x++) { const it = items[from + y * cols + x]; add(row, it, (open ? "pick|" : "group|") + it, width, it, 11); }
-      if (!y) add(row, "×", open ? "menu" : "close", side, open ? "Back to groups" : "Close", 15);
+      for (let x = 0; x < cols; x++) { const it = items[from + y * cols + x]; add(row, it, it === "All…" ? "group|All" : (open ? "pick|" : "group|") + it, width, it === "All…" ? "All exercises" : it, 11); }
+      if (!y) add(row, open && !now ? "‹" : "×", open && !now ? groups : "close", side, open && !now ? "Back to groups" : "Close", 15);
       else if (open) add(row, pages > 1 ? "›" : "", "page", side, "More exercises", 15);
       else add(row, own.length ? "+" : "", "group|Mine", side, "My own exercises", 15);
     }
