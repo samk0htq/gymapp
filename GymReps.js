@@ -1,7 +1,7 @@
 // Gym Reps: free iPhone lock screen widget and tracker, for the Scriptable app.
 // Your log stays on this phone in Scriptable's folder, with a copy in your iCloud Drive if you use it.
 const APP = "https://samk0htq.github.io/gymapp/";
-const VERSION = 11; // raise this with every change, or phones are not offered the update
+const VERSION = 12; // raise this with every change, or phones are not offered the update
 
 const TYPES = { push: "Chest and shoulders", pull: "Back and arms", legs: "Legs", abs: "Abs", full: "Full body", rest: "Rest day" };
 // the same lists as the tracker; the first five are a new user's plan for the day
@@ -268,6 +268,7 @@ function fromShortcut(log) {
   return n.known ? record(log) : "Record " + n.name + " once in the app first, so I know your weight.";
 }
 function press(log, id) {
+  if (id === "refresh") return; // only drawn again
   const d = draft(), n = next(log, d);
   if (id === "undo") {
     const e = d.last && log.days[n.day] && log.days[n.day].entries.find(x => key(x.name) === key(d.last.name)), s = e && e.sets[d.last.i];
@@ -325,7 +326,12 @@ function widget(log, family) {
     text(c, String(to), Font.semiboldSystemFont(size), Math.abs(by) > 1 ? dim : white);
     act(c, to + (kg ? " " + log.cfg.unit : n.e.timed ? " seconds" : " reps"), ["set", kg ? "kg" : "reps", to, n.name].join("|"));
   };
-  const panel = (to, wide) => {
+  // under the name: what was really recorded, never the numbers to come, as those may have been changed on the other widget
+  const past = n.name ? last(log, n.name, n.day) : null, before = past && good(past).pop();
+  const done = n.name ? good(n.e) : [], said = s => amount(log, { w: s.w, r: s.r, e: n.e });
+  const sofar = done.length ? (done.length > 3 ? done.length + "✓ " : "✓".repeat(done.length) + " ") + said(done[done.length - 1]) : "";
+  // two rows: ‹ exercise ›, then a dial and ✓. With a dial widget beside it, the second row has today's muscle groups instead.
+  const panel = (to, wide, split) => {
     const box = to.addStack(); box.layoutVertically(); box.spacing = 4;
     const cell = (row, width, color) => { const c = row.addStack(); c.size = new Size(width, 33); c.cornerRadius = 10; c.centerAlignContent(); if (color) c.backgroundColor = color; return c; };
     const faint = new Color("#FFFFFF", 0.15);
@@ -335,15 +341,22 @@ function widget(log, family) {
     };
     const lines = (c, a, b) => {
       const v = c.addStack(); v.layoutVertically();
-      for (const [s, font, color] of [a, b]) { const h = v.addStack(); h.addSpacer(); text(h, s, font, color); h.addSpacer(); }
+      for (const [s, font, color] of [a, b].filter(x => x[0])) { const h = v.addStack(); h.addSpacer(); text(h, s, font, color); h.addSpacer(); }
     };
     const side = Math.round(wide * 0.18), tick = Math.round(wide * 0.21);
     const top = box.addStack(); top.spacing = 3;
     key1(top, "‹", "Previous exercise", "back", side);
     const title = cell(top, wide - side * 2 - 6, new Color("#FFFFFF", 0.1));
     act(title, "Choose exercise", "menu");
-    lines(title, [head, Font.semiboldSystemFont(13), white], [n.name ? "Set " + (n.i + 1) + " of " + Math.max(n.of, n.i + 1) + " ▾" : "Choose ▾", Font.systemFont(11), dim]);
+    lines(title, [head, Font.semiboldSystemFont(13), white], [n.name ? sofar || (split && before ? "Last " + said(before) : "") : "Choose ▾", Font.systemFont(11), dim]);
     key1(top, "›", "Next exercise", "next", side);
+    if (split) {
+      const now = (TODAY[n.type] || []).filter(g => GROUPS[g].some(x => !n.hide.includes(key(x)))).slice(0, 2), low = box.addStack(); low.spacing = 3;
+      const chips = [...now.map(g => [g, "group|" + g]), ["All", "menu"]].slice(0, 2), width = Math.floor((wide - (n.name ? tick + 3 : 0) - 3) / chips.length - (chips.length > 1 ? 1 : 0));
+      for (const [label, id] of chips) { const c = cell(low, width, faint); text(c, label, Font.semiboldSystemFont(12), white); act(c, label + " exercises", id); }
+      if (n.name) key1(low, "✓", "Record set", "record", tick, true);
+      return;
+    }
     if (!n.name) return;
     const u = log.cfg.unit, kg = unit(n.w), on = Font.boldSystemFont(13), off = Font.systemFont(11);
     const low = box.addStack(); low.spacing = 3;
@@ -380,6 +393,11 @@ function widget(log, family) {
   // the optional second widget, with "dial" as its Parameter: a wider dial for weight and one for reps
   const dials = (to, wide) => {
     const box = to.addStack(); box.layoutVertically(); box.spacing = 3;
+    if (!n.name) {
+      const c = box.addStack(); c.size = new Size(wide, 70); c.cornerRadius = 10; c.centerAlignContent(); c.backgroundColor = new Color("#FFFFFF", 0.15);
+      const t = text(c, "Choose an exercise on the left, then tap here", Font.semiboldSystemFont(12), white); t.lineLimit = 3; t.centerAlignText();
+      return act(c, "Show the chosen exercise", "refresh");
+    }
     const name = box.addStack(); name.size = new Size(wide, 12); name.addSpacer(); text(name, head, Font.semiboldSystemFont(10), white); name.addSpacer();
     const side = Math.floor(wide * 0.165), mid = wide - side * 4 - 8;
     for (const kg of [true, false]) {
@@ -387,12 +405,20 @@ function widget(log, family) {
       turn(row, kg, -2, side, 26, 11); turn(row, kg, -1, side, 26, 12);
       const c = row.addStack(); c.size = new Size(mid, 26); c.cornerRadius = 8; c.centerAlignContent(); c.backgroundColor = lock ? new Color("#FFFFFF", 0.32) : bright;
       text(c, kg ? unit(n.w) + " " + log.cfg.unit : n.r + (n.e.timed ? " sec" : " reps"), Font.boldSystemFont(13), lock ? white : new Color("#0D1833"));
+      act(c, "Refresh", "refresh"); // the other widget may have changed the exercise since this was drawn
       turn(row, kg, 1, side, 26, 12); turn(row, kg, 2, side, 26, 11);
     }
   };
-  const second = String(args.widgetParameter || "").trim().toLowerCase() === "dial" && !!n.name;
+  const second = String(args.widgetParameter || "").trim().toLowerCase() === "dial";
+  // Seeing a dial widget on the lock screen turns the other one into the exercise widget. Without it for three days, that has its own dial again.
+  let split = false;
+  if (lock) {
+    const flag = fm.joinPath(dir, "gym-dial-widget.txt");
+    if (second) fm.writeString(flag, String(Date.now()));
+    else split = fm.fileExists(flag) && Date.now() - fm.readString(flag) < 3 * 864e5;
+  }
   const view = second ? dials : d.menu !== undefined && Date.now() - d.at < 120e3 ? picker : panel;
-  if (lock) { w.setPadding(0, 0, 0, 0); view(w, 156); return w; }
+  if (lock) { w.setPadding(0, 0, 0, 0); view(w, 156, split); return w; }
 
   w.backgroundColor = new Color("#1242A8");
   if (family === "small") w.setPadding(14, 12, 12, 12);
