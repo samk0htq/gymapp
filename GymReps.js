@@ -11,6 +11,15 @@ const LIB = {
   abs: ["Crunch", "Cable crunch", "Hanging leg raise", "Lying leg raise", "Russian twist", "Bicycle crunch", "Plank", "Side plank"],
   full: ["Squat", "Bench press", "Deadlift", "Seated cable row", "Shoulder press", "Plank"], rest: [],
 };
+// the lock screen picker: muscle group, then exercise
+const GROUPS = {
+  Chest: ["Bench press", "Incline dumbbell press", "Chest fly", "Push-up"],
+  Shoulders: ["Shoulder press", "Lateral raise", "Rear delt fly", "Face pull"],
+  Back: ["Lat pulldown", "Seated cable row", "Dumbbell row", "Pull-up", "Deadlift"],
+  Arms: ["Bicep curl", "Hammer curl", "Tricep pushdown", "Tricep extension"],
+  Legs: LIB.legs, Abs: LIB.abs,
+};
+const TODAY = { push: ["Chest", "Shoulders"], pull: ["Back", "Arms"], legs: ["Legs"], abs: ["Abs"] };
 const TIMED = ["Plank", "Side plank"];
 const LB = 0.45359237;
 const fm = FileManager.local(), dir = fm.documentsDirectory();
@@ -141,6 +150,12 @@ function press(log, id) {
     if (s) { s.r = null; save(JSON.stringify(log)); keep({ day: n.day, name: e.name }); }
     return;
   }
+  // the picker: menu is "" for the groups, or the group that is open
+  if (id === "menu" || id === "page" || id.startsWith("group|")) {
+    return keep({ ...d, name: n.name, menu: id === "menu" ? "" : id === "page" ? d.menu : id.slice(6), page: id === "page" ? (d.page || 0) + 1 : 0, at: Date.now() });
+  }
+  if (id === "close") return keep({ ...d, menu: undefined });
+  if (id.startsWith("pick|")) return keep({ day: n.day, name: id.slice(5), last: d.last });
   if (id === "next" || id === "back") {
     const i = n.name ? n.all.findIndex(x => key(x) === key(n.name)) : -1;
     return keep({ day: n.day, name: n.all[id === "next" ? (i + 1) % n.all.length : (Math.max(i, 0) + n.all.length - 1) % n.all.length], last: d.last });
@@ -200,7 +215,9 @@ function widget(log, family) {
     const side = Math.round(wide * 0.18), tick = Math.round(wide * 0.21);
     const top = box.addStack(); top.spacing = 3;
     key1(top, "‹", "Previous exercise", "back", side);
-    lines(cell(top, wide - side * 2 - 6), [head, Font.semiboldSystemFont(13), white], [n.name ? "Set " + (n.i + 1) + " of " + Math.max(n.of, n.i + 1) : n.reps + " reps today", Font.systemFont(11), dim]);
+    const title = cell(top, wide - side * 2 - 6, new Color("#FFFFFF", 0.1));
+    act(title, "Choose exercise", "menu");
+    lines(title, [head, Font.semiboldSystemFont(13), white], [n.name ? "Set " + (n.i + 1) + " of " + Math.max(n.of, n.i + 1) + " ▾" : "Choose ▾", Font.systemFont(11), dim]);
     key1(top, "›", "Next exercise", "next", side);
     if (!n.name) return;
     const u = log.cfg.unit, kg = unit(n.w), on = Font.boldSystemFont(13), off = Font.systemFont(11);
@@ -211,6 +228,28 @@ function widget(log, family) {
     act(mid, n.kg ? "Change reps instead" : "Change weight instead", "mode");
     turn(low, n.kg, 1, side);
     key1(low, "✓", "Record set", "record", tick, true);
+  };
+  const picker = (to, wide) => {
+    const known = Object.values(GROUPS).flat().map(key), own = n.all.filter(x => !known.includes(key(x))), first = TODAY[n.type] || [];
+    const open = d.menu === "Mine" ? own : GROUPS[d.menu], per = open ? 4 : 6, cols = open ? 2 : 3;
+    const items = open || [...first, ...Object.keys(GROUPS).filter(g => !first.includes(g))];
+    const pages = Math.max(1, Math.ceil(items.length / per)), from = (d.page || 0) % pages * per, side = 22, width = Math.floor((wide - side - cols * 3) / cols);
+    const box = to.addStack(); box.layoutVertically(); box.spacing = 4;
+    const add = (row, label, id, w0, spoken, size) => {
+      const c = row.addStack(); c.size = new Size(w0, 33); c.cornerRadius = 9; c.centerAlignContent();
+      if (!label) return;
+      c.setPadding(0, 2, 0, 2);
+      c.backgroundColor = new Color("#FFFFFF", id === "pick|" + n.name || first.includes(label) ? 0.4 : 0.2);
+      const t = text(c, label, Font.semiboldSystemFont(size), white); t.lineLimit = open && w0 > side ? 2 : 1; t.centerAlignText();
+      act(c, spoken, id);
+    };
+    for (let y = 0; y < 2; y++) {
+      const row = box.addStack(); row.spacing = 3;
+      for (let x = 0; x < cols; x++) { const it = items[from + y * cols + x]; add(row, it, (open ? "pick|" : "group|") + it, width, it, 11); }
+      if (!y) add(row, "×", open ? "menu" : "close", side, open ? "Back to groups" : "Close", 15);
+      else if (open) add(row, pages > 1 ? "›" : "", "page", side, "More exercises", 15);
+      else add(row, own.length ? "+" : "", "group|Mine", side, "My own exercises", 15);
+    }
   };
   // the optional second widget, with "dial" as its Parameter: a wider dial for weight and one for reps
   const dials = (to, wide) => {
@@ -226,12 +265,13 @@ function widget(log, family) {
     }
   };
   const second = String(args.widgetParameter || "").trim().toLowerCase() === "dial" && !!n.name;
-  if (lock) { w.setPadding(0, 0, 0, 0); (second ? dials : panel)(w, 156); return w; }
+  const view = second ? dials : d.menu !== undefined && Date.now() - d.at < 120e3 ? picker : panel;
+  if (lock) { w.setPadding(0, 0, 0, 0); view(w, 156); return w; }
 
   w.backgroundColor = new Color("#1242A8");
   if (family === "small") w.setPadding(14, 12, 12, 12);
   const row = w.addStack(), left = row.addStack(); left.layoutVertically();
-  (second ? dials : panel)(left, 132); left.addSpacer();
+  view(left, 132); left.addSpacer();
   const foot = left.addStack(); foot.centerAlignContent(); text(foot, n.reps + " reps today", Font.systemFont(12), dim);
   if (d.last && !second) { foot.addSpacer(8); const u = foot.addStack(); u.setPadding(6, 6, 6, 6); text(u, "Undo", Font.semiboldSystemFont(12), white); act(u, "Undo last set", "undo"); }
   if (family !== "small") { row.addSpacer(12); row.addImage(grid(log)).imageSize = new Size(146, 110); }
