@@ -1,7 +1,7 @@
 // Gym Reps: free iPhone lock screen widget and tracker, for the Scriptable app.
 // Your log stays on this phone in Scriptable's folder, with a copy in your iCloud Drive if you use it.
 const APP = "https://samk0htq.github.io/gymapp/";
-const VERSION = 19; // raise this with every change, or phones are not offered the update
+const VERSION = 20; // raise this with every change, or phones are not offered the update
 
 const TYPES = { push: "Chest and shoulders", pull: "Back and arms", legs: "Legs", abs: "Abs", full: "Full body", rest: "Rest day" };
 // the same lists as the tracker; the first five are a new user's plan for the day
@@ -380,9 +380,8 @@ function widget(log, family) {
       const c = part(wide - 66, "Open the widget", "unlock", true); symbol(c, "lock.open.fill", 15); c.addSpacer(5); text(c, "Open", Font.boldSystemFont(16), white);
       return;
     }
-    const c = part(wide, "Gym widget, closed", "cover"); symbol(c, "lock.fill", 15); c.addSpacer(7);
-    const v = c.addStack(); v.layoutVertically(); text(v, "Gym", Font.semiboldSystemFont(14), white);
-    text(v, n.sets ? n.sets + (n.sets === 1 ? " set today" : " sets today") : "Tap to open", Font.systemFont(11), dim);
+    const c = part(wide, "Closed. Tap to open", "cover"); symbol(c, "lock.fill", 15); c.addSpacer(7);
+    text(c, "Tap to open", Font.semiboldSystemFont(14), white);
   };
   // under the name: what was really recorded, never the numbers to come, as those may have been changed on the other widget
   const past = n.name ? last(log, n.name, n.day) : null, before = past && good(past).pop();
