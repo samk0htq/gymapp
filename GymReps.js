@@ -1,7 +1,7 @@
 // Gym Reps: free iPhone lock screen widget and tracker, for the Scriptable app.
 // Your log stays on this phone in Scriptable's folder, with a copy in your iCloud Drive if you use it.
 const APP = "https://samk0htq.github.io/gymapp/";
-const VERSION = 10; // raise this with every change, or phones are not offered the update
+const VERSION = 11; // raise this with every change, or phones are not offered the update
 
 const TYPES = { push: "Chest and shoulders", pull: "Back and arms", legs: "Legs", abs: "Abs", full: "Full body", rest: "Rest day" };
 // the same lists as the tracker; the first five are a new user's plan for the day
@@ -74,7 +74,7 @@ function next(log, d = draft()) {
   const at = e => { const i = e.sets.findIndex(s => !(s.r > 0)); return i < 0 ? e.sets.length : i; };
   const find = n => entries.find(e => key(e.name) === key(n));
   const name = d.name || today.find(n => { const e = find(n); return !e || at(e) < e.sets.length; });
-  const out = { day, type, all, hide, sets: entries.reduce((t, e) => t + good(e).length, 0), reps: entries.reduce((t, e) => t + (e.timed ? 0 : good(e).reduce((a, s) => a + s.r, 0)), 0) };
+  const out = { day, type, all, hide, today, sets: entries.reduce((t, e) => t + good(e).length, 0), reps: entries.reduce((t, e) => t + (e.timed ? 0 : good(e).reduce((a, s) => a + s.r, 0)), 0) };
   if (!name) return out;
   const p = last(log, name, day), e = find(name) || { id: "s" + Date.now(), name, timed: p ? p.timed : TIMED.includes(name), sets: p ? p.sets.map(s => ({ w: s.w, r: null })) : [0, 0, 0].map(() => ({ w: null, r: null })) };
   const i = at(e), b = e.sets[i - 1], q = p && p.sets[i], z = p && p.sets[p.sets.length - 1], pick = (...a) => a.find(x => x != null);
@@ -99,6 +99,7 @@ async function download() {
   return html;
 }
 const timers = []; // kept, so that a running timer is not cleaned up
+const VIEW = fm.joinPath(dir, "gym-view.json"); // which way of opening the page works on this phone
 const wait = async ms => { const end = Date.now() + ms; while (Date.now() < end) await new Promise(ok => timers.push(Timer.schedule(Math.max(50, end - Date.now()), false, ok))); };
 async function say(title, message) { const a = new Alert(); a.title = title; a.message = message + "\n\nYour saved sets are safe."; a.addCancelAction("OK"); await a.present(); }
 
@@ -125,50 +126,128 @@ async function offerUpdate(code) {
   } catch (e) { await say("Could not update", "Copy the code by hand from " + APP + "setup.html (" + e.message + ")"); }
 }
 
-async function openTracker(log) {
+// On some iPhones the page opens black. Each way of opening it is tried in turn, and the one that works is remembered.
+// If none does, the simple tracker needs no web page at all. All of them use the same saved log.
+const WAYS = [
+  { plain: true },                // load, then show: how the first version did it
+  { late: true },                 // show an empty sheet first, then load the page into it
+  { file: true, full: true },     // load it from a file
+];
+async function openTracker() {
   let html = fm.fileExists(PAGE) ? fm.readString(PAGE) : "";
-  const saved = right(html);
-  const current = saved && html.includes('id="pick"'); // an older page still works, but lacks the exercise choices
-  try { if (!current) html = await download(); } catch (e) { if (!saved) return say("Could not download the tracker", "Check your internet connection, then press play again. (" + e.message + ")"); }
-  if (current) download().catch(e => console.log("No update: " + e)); // the newest version is used next time
+  const saved = right(html), fresh = h => h.includes("'touched'"); // an older page still works, but cannot say that it was used
+  const update = findUpdate().catch(e => { console.log("No update: " + e); return null; });
+  try {
+    if (!saved || !fresh(html)) html = await download(); else download().catch(e => console.log("No new page: " + e)); // used next time
+  } catch (e) { if (!saved) { await say("Could not download the tracker", "Here is the simple version instead. (" + e.message + ")"); html = ""; } }
 
-  const safe = o => JSON.stringify(o).replace(/</g, "\\u003c");
-  // an error inside the page is written on the page, so it can never be just a dark screen
-  const inject = "<script>window.GYM={quick:true,sync:true,data:" + safe(log) + "};window.onerror=function(m,f,l){var d=document.createElement('p');d.style.cssText='position:fixed;z-index:99;top:60px;left:16px;right:16px;margin:0;padding:14px;border-radius:10px;background:#ffd23f;color:#0d1833;font:16px -apple-system';d.textContent='Tracker error: '+m+' (line '+l+'). Your saved sets are safe.';document.body.appendChild(d)}</" + "script>";
-  // web fonts and icons would make it wait for the network
-  html = html.replace(/<link [^>]*>/g, "").replace(/@font-face\s*\{[^}]*\}/g, "");
-  const at = html.indexOf("<body>") + 6, full = html.slice(0, at) + inject + html.slice(at), file = fm.joinPath(fm.temporaryDirectory(), "gym-open.html");
-  // Never show the web view before the page in it runs. If loading the text gets stuck, load it as a file instead.
-  const start = async how => {
-    const v = new WebView();
-    const go = async () => {
-      if (how === "file") { fm.writeString(file, full); await v.loadFile(file); } else await v.loadHTML(full, APP);
-      return v.evaluateJavaScript("window.GYM && typeof window.GYM.next === 'function' ? 'ready' : 'not ready: ' + document.readyState");
-    };
-    let state;
-    try { state = await Promise.race([go(), wait(8000).then(() => "took too long")]); } catch (e) { state = e.message || String(e); }
-    if (state === "ready") return v;
-    problems.push(how + " " + state);
-  };
-  const problems = [], wv = await start("text") || await start("file");
-  if (!wv) { if (fm.fileExists(PAGE)) fm.remove(PAGE); return say("The tracker did not start", "Press play again to download a fresh copy. If you see this twice, send a screenshot. (" + problems.join("; ") + ")"); }
+  let view = {};
+  try { view = JSON.parse(fm.readString(VIEW)); } catch (e) { /* first time */ }
+  let at = view.way || 0, sure = !!view.sure;
+  while (html && at < WAYS.length) {
+    let problem = "", used = false;
+    try { used = await show(html, WAYS[at], fresh(html)); } catch (e) { problem = e.message || String(e); }
+    if (used) sure = true;
+    if (!sure) {
+      const a = new Alert(), more = at + 1 < WAYS.length;
+      a.title = problem ? "The tracker did not open" : "Did the tracker show?";
+      a.message = (problem ? "(" + problem + ") " : "") + "If it was black, I can " + (more ? "open it another way." : "open a simple version.") + " Your saved sets are safe.";
+      if (!problem) a.addAction("Yes, it showed");
+      a.addAction(more ? "It was black, try another way" : "It was black, open the simple one");
+      const yes = await a.present() === 0 && !problem;
+      if (yes) sure = true; else { at++; fm.writeString(VIEW, JSON.stringify({ way: at })); continue; }
+    }
+    fm.writeString(VIEW, JSON.stringify({ way: at, sure }));
+    break;
+  }
+  if (!html || at >= WAYS.length) await simple();
+  if (fm.fileExists(DATA)) copyToCloud();
+  const code = await Promise.race([update, wait(3000)]);
+  if (code) await offerUpdate(code);
+}
+
+// shows the page once, and says whether it was touched
+async function show(html, way, sync) {
+  const safe = o => JSON.stringify(o).replace(/</g, "\\u003c"), book = await load();
+  // an error inside the page is written on the page
+  const inject = "<script>window.GYM={quick:true,sync:" + sync + ",data:" + safe(book) + "};window.onerror=function(m,f,l){var d=document.createElement('p');d.style.cssText='position:fixed;z-index:99;top:60px;left:16px;right:16px;margin:0;padding:14px;border-radius:10px;background:#ffd23f;color:#0d1833;font:16px -apple-system';d.textContent='Tracker error: '+m+' (line '+l+'). Your saved sets are safe.';document.body.appendChild(d)}</" + "script>";
+  if (!way.plain) html = html.replace(/<link [^>]*>/g, "").replace(/@font-face\s*\{[^}]*\}/g, ""); // nothing to wait for from the network
+  const at = html.indexOf("<body>") + 6, full = html.slice(0, at) + inject + html.slice(at), wv = new WebView();
+  const limit = async p => { if (await Promise.race([p.then(() => "ok"), wait(10000)]) !== "ok") throw new Error("loading took too long"); };
+  let closed, used = false, over = false;
+  if (way.late) {
+    await wv.loadHTML("<body style='background:#1242a8;color:#fff;font:20px -apple-system;padding:80px 20px'>Opening your tracker…</body>");
+    closed = wv.present(false).then(() => { over = true; });
+    await wait(900);
+    if (!over) await Promise.race([wv.loadHTML(full, APP), closed]);
+  } else if (way.file) {
+    const file = fm.joinPath(fm.temporaryDirectory(), "gym-open.html");
+    fm.writeString(file, full); await limit(wv.loadFile(file));
+  } else await limit(wv.loadHTML(full, APP));
 
   // The page hands over the log after every change. Only one call can wait at a time.
   // It asks for a sync when it comes back into view, as the widget may have recorded sets meanwhile.
   const listen = async () => {
     for (;;) {
       const text = await wv.evaluateJavaScript("window.GYM.next(completion)", true);
-      if (text === "sync") await wv.evaluateJavaScript("window.GYM.load(" + safe(await load()) + ");1");
-      else save(text);
+      if (text === "touched") used = true;
+      else if (text === "sync") await wv.evaluateJavaScript("window.GYM.load(" + safe(await load()) + ");1");
+      else { save(text); used = true; }
     }
   };
   listen().catch(e => console.log(e));
-  const update = findUpdate().catch(e => { console.log("No update: " + e); return null; });
-  await wv.present(true);
+  await (closed || wv.present(!!(way.plain || way.full)));
   await wait(400); // let a last change arrive
-  if (fm.fileExists(DATA)) copyToCloud();
-  const code = await Promise.race([update, wait(3000)]);
-  if (code) await offerUpdate(code);
+  return used;
+}
+
+// ---- the simple tracker: Scriptable's own table, for phones where the page stays black ----
+async function simple() {
+  const table = new UITable(); table.showSeparators = true;
+  const nice = s => { const [y, m, d] = s.split("-"); return new Date(+y, m - 1, +d).toDateString().slice(0, 10); };
+  const sets = (book, e) => good(e).map(s => amount(book, { w: s.w, r: s.r, e })).join(", ");
+  const row = (title, sub, tap, head) => {
+    const r = new UITableRow(); r.height = sub ? 62 : 46; r.dismissOnSelect = false; r.isHeader = !!head;
+    r.addText(title, sub || undefined); if (tap) r.onSelect = () => { tap().then(draw).catch(e => console.error(e)); };
+    table.addRow(r);
+  };
+  const enter = async name => {
+    const book = await load(), n = next(book, { day: iso(new Date()), name }), lbs = book.cfg.unit === "lb", a = new Alert();
+    a.title = name + ", set " + (n.i + 1); a.message = "Weight in " + book.cfg.unit + ", then " + (n.e.timed ? "seconds" : "reps");
+    a.addTextField("Weight", n.w ? String(Math.round((lbs ? n.w / LB : n.w) * 10) / 10) : "").setDecimalPadKeyboard();
+    a.addTextField(n.e.timed ? "Seconds" : "Reps", String(n.r)).setNumberPadKeyboard();
+    a.addAction("Record set"); a.addCancelAction("Cancel");
+    if (await a.presentAlert() !== 0) return;
+    const num = i => parseFloat(a.textFieldValue(i).replace(",", ".")), w = num(0), reps = Math.round(num(1));
+    if (!(reps > 0 && reps < 10000)) return;
+    keep({ day: n.day, name, i: n.i, w: w > 0 ? (lbs ? w * LB : w) : null, r: reps });
+    record(book);
+  };
+  const choose = async () => {
+    const n = next(await load()), pick = async (title, list) => { const a = new Alert(); a.title = title; list.forEach(x => a.addAction(x)); a.addCancelAction("Cancel"); return list[await a.presentSheet()]; };
+    const known = Object.values(GROUPS).flat().map(key), own = n.all.filter(x => !known.includes(key(x)));
+    const g = await pick("Muscle group", [...Object.keys(GROUPS), ...(own.length ? ["My own"] : [])]); if (!g) return;
+    const x = await pick(g, g === "My own" ? own : GROUPS[g].filter(e => !n.hide.includes(key(e)))); if (x) await enter(x);
+  };
+  const draw = async () => {
+    const book = await load(), n = next(book, { day: iso(new Date()) }), own = book.days[n.day];
+    table.removeAllRows();
+    row("Today: " + TYPES[n.type], n.reps + " reps, " + n.sets + (n.sets === 1 ? " set" : " sets"), null, true);
+    for (const name of n.today) { const e = own && own.entries.find(x => key(x.name) === key(name)), p = last(book, name, n.day); row(name, e && good(e).length ? sets(book, e) : p ? "Last time: " + sets(book, p) : "Tap to record", () => enter(name)); }
+    row("Another exercise…", "", choose);
+    if (d0().last) row("Undo last set", "", async () => press(await load(), "undo"));
+    const g = new UITableRow(); g.height = 150; g.addImage(grid(book, 20)); table.addRow(g);
+    row("Earlier days", "", null, true);
+    for (const s of Object.keys(book.days).filter(s => s < n.day).sort().reverse().slice(0, 60)) {
+      const list = book.days[s].entries.filter(e => good(e).length); if (!list.length) continue;
+      row(nice(s) + ": " + TYPES[book.days[s].type], list.map(e => e.name).join(", "), async () => { const a = new Alert(); a.title = nice(s); a.message = list.map(e => e.name + ": " + sets(book, e)).join("\n"); a.addCancelAction("Close"); await a.present(); });
+    }
+    row("Try the full tracker next time", "", async () => { if (fm.fileExists(VIEW)) fm.remove(VIEW); await say("OK", "Close this and press play again."); });
+    table.reload();
+  };
+  const d0 = draft;
+  await draw();
+  await table.present(true);
 }
 
 // ---- recording without opening anything ----
@@ -324,8 +403,8 @@ function widget(log, family) {
   if (family !== "small") { row.addSpacer(12); row.addImage(grid(log)).imageSize = new Size(146, 110); }
   return w;
 }
-function grid(log) {
-  const COLS = 9, S = 14, G = 3.4, c = new DrawContext(), now = new Date(), wd = (now.getDay() + 6) % 7;
+function grid(log, COLS = 9) {
+  const S = 14, G = 3.4, c = new DrawContext(), now = new Date(), wd = (now.getDay() + 6) % 7;
   c.size = new Size(COLS * (S + G), 7 * (S + G)); c.opaque = false; c.respectScreenScale = true;
   const reps = s => (log.days[s] ? log.days[s].entries : []).reduce((t, e) => t + (e.timed ? 0 : good(e).reduce((a, x) => a + x.r, 0)), 0), cells = [];
   for (let i = 0; i < COLS * 7; i++) { const back = (COLS - 1) * 7 + wd - i; if (back >= 0) cells.push([i, reps(iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() - back)))]); }
@@ -345,7 +424,7 @@ try {
   if (inWidget && args.widgetAction && args.widgetAction.id) press(book, args.widgetAction.id);
   if (inWidget) Script.setWidget(widget(book, config.widgetFamily));
   else if (String(ask || "").trim().toLowerCase() === "record") Script.setShortcutOutput(fromShortcut(book));
-  else await openTracker(book);
+  else await openTracker();
 } catch (e) { // say what went wrong, instead of a blank widget
   console.error(e);
   const why = "Gym Reps error: " + (e && e.message ? e.message : e);
