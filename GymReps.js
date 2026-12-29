@@ -1,7 +1,7 @@
 // Gym Reps: free iPhone lock screen widget and tracker, for the Scriptable app.
 // Your log stays on this phone in Scriptable's folder, with a copy in your iCloud Drive if you use it.
 const APP = "https://samk0htq.github.io/gymapp/";
-const VERSION = 13; // raise this with every change, or phones are not offered the update
+const VERSION = 14; // raise this with every change, or phones are not offered the update
 
 const TYPES = { push: "Chest and shoulders", pull: "Back and arms", legs: "Legs", abs: "Abs", full: "Full body", rest: "Rest day" };
 // the same lists as the tracker; the first five are a new user's plan for the day
@@ -170,7 +170,7 @@ async function openTracker() {
 async function show(html, way, sync) {
   const safe = o => JSON.stringify(o).replace(/</g, "\\u003c"), book = await load();
   // an error inside the page is written on the page
-  const inject = "<script>window.GYM={quick:true,sync:" + sync + ",data:" + safe(book) + "};window.onerror=function(m,f,l){var d=document.createElement('p');d.style.cssText='position:fixed;z-index:99;top:60px;left:16px;right:16px;margin:0;padding:14px;border-radius:10px;background:#ffd23f;color:#0d1833;font:16px -apple-system';d.textContent='Tracker error: '+m+' (line '+l+'). Your saved sets are safe.';document.body.appendChild(d)}</" + "script>";
+  const inject = "<script>window.GYM={quick:true,v:" + VERSION + ",sync:" + sync + ",data:" + safe(book) + "};window.onerror=function(m,f,l){var d=document.createElement('p');d.style.cssText='position:fixed;z-index:99;top:60px;left:16px;right:16px;margin:0;padding:14px;border-radius:10px;background:#ffd23f;color:#0d1833;font:16px -apple-system';d.textContent='Tracker error: '+m+' (line '+l+'). Your saved sets are safe.';document.body.appendChild(d)}</" + "script>";
   if (!way.plain) html = html.replace(/<link [^>]*>/g, "").replace(/@font-face\s*\{[^}]*\}/g, ""); // nothing to wait for from the network
   const at = html.indexOf("<body>") + 6, full = html.slice(0, at) + inject + html.slice(at), wv = new WebView();
   const limit = async p => { if (await Promise.race([p.then(() => "ok"), wait(10000)]) !== "ok") throw new Error("loading took too long"); };

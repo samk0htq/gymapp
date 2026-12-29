@@ -84,6 +84,7 @@ table{border-collapse:collapse;width:100%;font-size:15px;font-variant-numeric:ta
 #hist{max-height:300px;overflow:auto;margin-top:12px}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#0d1833;color:#fff;border-radius:10px;padding:6px 8px 6px 16px;display:none;align-items:center;gap:12px;z-index:8;box-shadow:0 4px 20px #0007;max-width:calc(100vw - 32px)}#toast button{color:#0d1833}
 #year{padding-top:calc(clamp(24px,4vw,48px) + env(safe-area-inset-top))}#prog{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
+body.host #tipbar+#year{padding-top:calc(60px + env(safe-area-inset-top))}#ver{margin:0 0 8px;font-size:15px;color:#d5e0fb}#ver.new{background:var(--yel);color:#0d1833;border-radius:10px;padding:8px 12px;font-weight:600}
 #tipbar{background:var(--yel);color:#0d1833;padding:calc(12px + env(safe-area-inset-top)) max(5vw,16px) 12px}#tipbar+#year{padding-top:24px}
 #quick{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));z-index:7;min-height:56px;padding:0 24px;border-radius:28px;font-size:18px;box-shadow:0 4px 18px #0006}
 #dq{display:flex;gap:8px;margin-top:14px}#dq select{flex:1}#dq button{width:52px;padding:0;font-size:24px}#dm{min-height:44px;display:flex;align-items:center;justify-content:space-between;font-weight:600;color:var(--good)}
@@ -92,7 +93,7 @@ a{color:inherit}[hidden]{display:none!important}
 #week{display:flex;overflow-x:auto;scroll-snap-type:x proximity;margin-inline:-16px;padding:4px 16px}#week button{flex:0 0 112px;scroll-snap-align:center}#stats{gap:12px 28px}}
 </style></head><body>
 <div id="tipbar" hidden><b>On iPhone, install this first.</b> In Safari tap Share, then Add to Home Screen, and log your sets from that icon. What you log in Safari does not move to it. Want it on your lock screen? <a href="setup.html">Set up the widget instead</a>.</div>
-<section id="year" class="band"><div class="in">
+<section id="year" class="band"><p id="ver" hidden></p><div class="in">
  <div class="row"><h1>Gym progress</h1><div class="row push"><select id="fex" aria-label="Exercise shown in the grid"></select><select id="range" aria-label="Period"></select></div></div>
  <div id="stats"></div>
  <div id="gridbox"><div id="grid"></div></div>
@@ -334,7 +335,10 @@ addEventListener('scroll',hide,true);const ro=new ResizeObserver(drawChart);ro.o
 let bad=false;try{const o=host?host.data:JSON.parse(localStorage.getItem(KEY));if(o)bad=!read(o)}catch{bad=true}
 draw();drawSplit();scrollWeek();if(bad)stat('Your saved log could not be read. Load a backup below.');
 const ios=/iPhone|iPad|iPod/.test(navigator.userAgent),app=navigator.standalone||matchMedia('(display-mode: standalone)').matches;
-$('tipbar').hidden=!ios||app||!!host;if(host){$('su').hidden=true;if(host.quick)openQuick()}
+$('tipbar').hidden=!ios||app||!!host;// Scriptable shows the page at another width than it was laid out for, so the newest week is brought back into view until the grid is touched
+{let still=true;const box=$('gridbox');box.addEventListener('pointerdown',()=>still=false);if(window.ResizeObserver)new ResizeObserver(()=>{if(still&&(range==='12'||+range===new Date().getFullYear()))box.scrollLeft=1e5}).observe(box)}
+if(host&&host.v){const v=$('ver');fetch('GymReps.js?now='+Date.now()).then(r=>r.ok?r.text():'').then(s=>{const m=/^const VERSION = (\d+);/m.exec(s);if(!m)return;const up=+m[1]>host.v;v.hidden=false;v.className=up?'new':'';v.textContent=up?'Update available. Tap the X to install it.':'Version '+host.v+', up to date'}).catch(()=>{})}
+if(host){document.body.classList.add('host');$('su').hidden=true;if(host.quick)openQuick()}
 else{navigator.storage?.persist?.().catch(()=>{});if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})}
 }
 </script></body></html>
